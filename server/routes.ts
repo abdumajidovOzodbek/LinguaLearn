@@ -166,7 +166,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(400).json({ message: "Audio file is required" });
       }
 
-      const feedback = await analyzePronunciation(req.file.buffer);
+      const practiceText = req.body.text; // Get the practice text from the form
+      console.log(`Analyzing speech for practice text: "${practiceText}"`);
+      
+      const feedback = await analyzePronunciation(req.file.buffer, practiceText);
       
       // Save voice analysis
       const voiceAnalysis = await storage.createVoiceAnalysis({
