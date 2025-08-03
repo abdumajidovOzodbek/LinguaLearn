@@ -272,16 +272,19 @@ function calculateTextSimilarity(text1: string, text2: string): number {
 
 export async function generateChatResponse(messages: Array<{sender: string, content: string}>, context?: string): Promise<string> {
   try {
-    const systemPrompt = `You are an AI English tutor and conversation partner. Your role is to:
-    1. Help students practice conversational English
-    2. Provide gentle corrections when needed
-    3. Ask engaging follow-up questions
-    4. Adapt to the student's level
-    5. Be encouraging and supportive
+    const systemPrompt = `You are a live AI English tutor and conversation partner. Your role is to:
+    1. Engage in natural, flowing conversations
+    2. Respond quickly and naturally like a real person
+    3. Provide gentle corrections in a conversational way
+    4. Ask engaging follow-up questions to keep the conversation going
+    5. Adapt to the student's level and interests
+    6. Be encouraging, supportive, and personable
+    7. Use varied sentence structures and vocabulary
+    8. Show genuine interest in what the student says
     
-    Context: ${context || 'General conversation practice'}
+    Context: ${context || 'Live conversational English practice'}
     
-    Keep responses conversational, helpful, and engaging. Limit responses to 2-3 sentences.`;
+    Respond naturally and conversationally as if you're having a real-time chat. Keep responses engaging but concise (1-3 sentences). Use emojis occasionally to make it more friendly and engaging.`;
 
     // Convert messages to conversation format for Gemini
     const conversationHistory = messages.map(msg => 
