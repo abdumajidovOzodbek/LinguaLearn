@@ -26,26 +26,52 @@ export function SpeakingPractice() {
 
   const startRecording = async () => {
     try {
-      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-      const mediaRecorder = new MediaRecorder(stream);
+      console.log('Requesting microphone access...');
+      const stream = await navigator.mediaDevices.getUserMedia({ 
+        audio: {
+          echoCancellation: true,
+          noiseSuppression: true,
+          sampleRate: 44100
+        } 
+      });
+      
+      console.log('Creating MediaRecorder...');
+      const mediaRecorder = new MediaRecorder(stream, {
+        mimeType: 'audio/webm;codecs=opus'
+      });
+      
       mediaRecorderRef.current = mediaRecorder;
       chunksRef.current = [];
 
       mediaRecorder.ondataavailable = (event) => {
+        console.log('Audio data available:', event.data.size, 'bytes');
         if (event.data.size > 0) {
           chunksRef.current.push(event.data);
         }
       };
 
       mediaRecorder.onstop = async () => {
-        const audioBlob = new Blob(chunksRef.current, { type: 'audio/wav' });
+        console.log('Recording stopped, processing audio...');
+        const audioBlob = new Blob(chunksRef.current, { type: 'audio/webm' });
+        console.log('Created audio blob:', audioBlob.size, 'bytes');
         await analyzeAudio(audioBlob);
         stream.getTracks().forEach(track => track.stop());
       };
 
-      mediaRecorder.start();
+      mediaRecorder.onerror = (event) => {
+        console.error('MediaRecorder error:', event);
+        toast({
+          title: "Recording Error",
+          description: "Recording failed. Please try again.",
+          variant: "destructive",
+        });
+      };
+
+      mediaRecorder.start(1000); // Collect data every second
       setIsRecording(true);
+      console.log('Recording started');
     } catch (error) {
+      console.error('Recording setup error:', error);
       toast({
         title: "Recording Error",
         description: "Could not access microphone. Please check permissions.",
@@ -66,16 +92,21 @@ export function SpeakingPractice() {
     try {
       const formData = new FormData();
       formData.append('audio', audioBlob, 'recording.wav');
+      formData.append('text', practiceText);
 
+      console.log('Sending audio for analysis...', audioBlob.size, 'bytes');
       const response = await authenticatedRequest('POST', '/api/speaking/analyze', formData);
       const result = await response.json();
+      console.log('Analysis result:', result);
+      
       setFeedback(result.feedback);
       
       toast({
         title: "Analysis Complete",
-        description: "Your pronunciation has been analyzed!",
+        description: `Pronunciation: ${result.feedback.pronunciationScore}% | Fluency: ${result.feedback.fluencyScore}%`,
       });
     } catch (error) {
+      console.error('Analysis error:', error);
       toast({
         title: "Analysis Failed",
         description: (error as Error).message,
