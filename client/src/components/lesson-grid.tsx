@@ -198,9 +198,10 @@ export function LessonGrid() {
                 <p className="text-slate-600 mb-4">{selectedLesson.description}</p>
                 <div className="bg-slate-50 p-6 rounded-lg">
                   <h4 className="font-semibold mb-3">Lesson Content:</h4>
-                  <div className="whitespace-pre-wrap text-slate-700">
-                    {selectedLesson.content}
-                  </div>
+                  <div 
+                    className="text-slate-700 prose max-w-none"
+                    dangerouslySetInnerHTML={{ __html: selectedLesson.content }}
+                  />
                 </div>
               </div>
 
