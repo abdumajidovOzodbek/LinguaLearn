@@ -153,8 +153,7 @@ export function SpeakingPractice() {
     try {
       const formData = new FormData();
       formData.append('audio', audioBlob, 'recording.webm');
-      formData.append('text', lessons[currentLessonIndex].content); // Send the practice text
-      formData.append('text', practiceText);
+      formData.append('text', practiceText); // Send the practice text
 
       console.log('Sending audio for analysis...', audioBlob.size, 'bytes');
       const response = await authenticatedRequest('POST', '/api/speaking/analyze', formData);
