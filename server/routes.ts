@@ -1,0 +1,289 @@
+import type { Express } from "express";
+import { createServer, type Server } from "http";
+import { storage } from "./storage";
+import { insertUserSchema, insertWritingSampleSchema, insertVoiceAnalysisSchema, insertChatSessionSchema } from "@shared/schema";
+import { analyzeGrammar, analyzePronunciation, generateChatResponse } from "./services/gemini";
+import bcrypt from "bcrypt";
+import jwt from "jsonwebtoken";
+import multer from "multer";
+
+const JWT_SECRET = process.env.JWT_SECRET || "lingua-ai-secret";
+const upload = multer({ storage: multer.memoryStorage() });
+
+// Middleware to verify JWT token
+const authenticateToken = (req: any, res: any, next: any) => {
+  const authHeader = req.headers['authorization'];
+  const token = authHeader && authHeader.split(' ')[1];
+
+  if (!token) {
+    return res.status(401).json({ message: 'Access token required' });
+  }
+
+  jwt.verify(token, JWT_SECRET, (err: any, user: any) => {
+    if (err) return res.status(403).json({ message: 'Invalid token' });
+    req.user = user;
+    next();
+  });
+};
+
+export async function registerRoutes(app: Express): Promise<Server> {
+  
+  // Authentication routes
+  app.post("/api/auth/register", async (req, res) => {
+    try {
+      const userData = insertUserSchema.parse(req.body);
+      
+      // Check if user already exists
+      const existingUser = await storage.getUserByEmail(userData.email);
+      if (existingUser) {
+        return res.status(400).json({ message: "Email already registered" });
+      }
+
+      const user = await storage.createUser(userData);
+      const { password, ...userWithoutPassword } = user;
+      
+      const token = jwt.sign({ userId: user.id, email: user.email }, JWT_SECRET, { expiresIn: '7d' });
+      
+      res.json({ user: userWithoutPassword, token });
+    } catch (error) {
+      res.status(400).json({ message: "Invalid registration data", error: (error as Error).message });
+    }
+  });
+
+  app.post("/api/auth/login", async (req, res) => {
+    try {
+      const { email, password } = req.body;
+      
+      const user = await storage.getUserByEmail(email);
+      if (!user) {
+        return res.status(401).json({ message: "Invalid credentials" });
+      }
+
+      const isValidPassword = await bcrypt.compare(password, user.password);
+      if (!isValidPassword) {
+        return res.status(401).json({ message: "Invalid credentials" });
+      }
+
+      const { password: _, ...userWithoutPassword } = user;
+      const token = jwt.sign({ userId: user.id, email: user.email }, JWT_SECRET, { expiresIn: '7d' });
+      
+      res.json({ user: userWithoutPassword, token });
+    } catch (error) {
+      res.status(500).json({ message: "Login failed", error: (error as Error).message });
+    }
+  });
+
+  // User routes
+  app.get("/api/user/profile", authenticateToken, async (req: any, res) => {
+    try {
+      const user = await storage.getUser(req.user.userId);
+      if (!user) {
+        return res.status(404).json({ message: "User not found" });
+      }
+      
+      const { password, ...userWithoutPassword } = user;
+      res.json(userWithoutPassword);
+    } catch (error) {
+      res.status(500).json({ message: "Failed to get user profile", error: (error as Error).message });
+    }
+  });
+
+  app.put("/api/user/profile", authenticateToken, async (req: any, res) => {
+    try {
+      const updates = req.body;
+      const user = await storage.updateUser(req.user.userId, updates);
+      if (!user) {
+        return res.status(404).json({ message: "User not found" });
+      }
+      
+      const { password, ...userWithoutPassword } = user;
+      res.json(userWithoutPassword);
+    } catch (error) {
+      res.status(500).json({ message: "Failed to update user profile", error: (error as Error).message });
+    }
+  });
+
+  // Lessons routes
+  app.get("/api/lessons", authenticateToken, async (req, res) => {
+    try {
+      const lessons = await storage.getAllLessons();
+      res.json(lessons);
+    } catch (error) {
+      res.status(500).json({ message: "Failed to get lessons", error: (error as Error).message });
+    }
+  });
+
+  app.get("/api/lessons/category/:category", authenticateToken, async (req, res) => {
+    try {
+      const { category } = req.params;
+      const lessons = await storage.getLessonsByCategory(category);
+      res.json(lessons);
+    } catch (error) {
+      res.status(500).json({ message: "Failed to get lessons by category", error: (error as Error).message });
+    }
+  });
+
+  // Writing analysis routes
+  app.post("/api/writing/analyze", authenticateToken, async (req: any, res) => {
+    try {
+      const { content, prompt } = req.body;
+      
+      if (!content || content.trim().length === 0) {
+        return res.status(400).json({ message: "Content is required" });
+      }
+
+      const feedback = await analyzeGrammar(content, prompt);
+      
+      // Save writing sample with feedback
+      const writingSample = await storage.createWritingSample({
+        userId: req.user.userId,
+        content,
+        prompt: prompt || null,
+        aiFeedback: feedback,
+        grammarScore: feedback.score,
+        wordCount: feedback.wordCount,
+      });
+
+      res.json({ feedback, sampleId: writingSample.id });
+    } catch (error) {
+      res.status(500).json({ message: "Failed to analyze writing", error: (error as Error).message });
+    }
+  });
+
+  app.get("/api/writing/samples", authenticateToken, async (req: any, res) => {
+    try {
+      const samples = await storage.getUserWritingSamples(req.user.userId);
+      res.json(samples);
+    } catch (error) {
+      res.status(500).json({ message: "Failed to get writing samples", error: (error as Error).message });
+    }
+  });
+
+  // Speaking analysis routes
+  app.post("/api/speaking/analyze", authenticateToken, upload.single('audio'), async (req: any, res) => {
+    try {
+      if (!req.file) {
+        return res.status(400).json({ message: "Audio file is required" });
+      }
+
+      const feedback = await analyzePronunciation(req.file.buffer);
+      
+      // Save voice analysis
+      const voiceAnalysis = await storage.createVoiceAnalysis({
+        userId: req.user.userId,
+        transcript: feedback.transcript,
+        pronunciationScore: feedback.pronunciationScore,
+        fluencyScore: feedback.fluencyScore,
+        feedback: feedback.feedback,
+        audioUrl: null, // In a real app, you'd save to cloud storage
+      });
+
+      res.json({ feedback, analysisId: voiceAnalysis.id });
+    } catch (error) {
+      res.status(500).json({ message: "Failed to analyze speech", error: (error as Error).message });
+    }
+  });
+
+  app.get("/api/speaking/analysis", authenticateToken, async (req: any, res) => {
+    try {
+      const analyses = await storage.getUserVoiceAnalysis(req.user.userId);
+      res.json(analyses);
+    } catch (error) {
+      res.status(500).json({ message: "Failed to get voice analyses", error: (error as Error).message });
+    }
+  });
+
+  // Chat routes
+  app.post("/api/chat/message", authenticateToken, async (req: any, res) => {
+    try {
+      const { message, sessionId, context } = req.body;
+      
+      let session;
+      if (sessionId) {
+        session = await storage.getUserChatSessions(req.user.userId).then(sessions => 
+          sessions.find(s => s.id === sessionId)
+        );
+      }
+
+      const messages = session ? session.messages as any[] : [];
+      messages.push({ sender: 'user', content: message, timestamp: new Date() });
+
+      const aiResponse = await generateChatResponse(messages, context);
+      messages.push({ sender: 'ai', content: aiResponse, timestamp: new Date() });
+
+      if (session) {
+        session = await storage.updateChatSession(sessionId, messages);
+      } else {
+        session = await storage.createChatSession({
+          userId: req.user.userId,
+          messages,
+          context: context || null,
+        });
+      }
+
+      res.json({ response: aiResponse, sessionId: session?.id });
+    } catch (error) {
+      res.status(500).json({ message: "Failed to process chat message", error: (error as Error).message });
+    }
+  });
+
+  app.get("/api/chat/sessions", authenticateToken, async (req: any, res) => {
+    try {
+      const sessions = await storage.getUserChatSessions(req.user.userId);
+      res.json(sessions);
+    } catch (error) {
+      res.status(500).json({ message: "Failed to get chat sessions", error: (error as Error).message });
+    }
+  });
+
+  // Community/Peer review routes
+  app.get("/api/community/pending-reviews", authenticateToken, async (req, res) => {
+    try {
+      const pendingReviews = await storage.getPendingReviews(10);
+      res.json(pendingReviews);
+    } catch (error) {
+      res.status(500).json({ message: "Failed to get pending reviews", error: (error as Error).message });
+    }
+  });
+
+  app.post("/api/community/review", authenticateToken, async (req: any, res) => {
+    try {
+      const { targetId, targetType, rating, comments } = req.body;
+      
+      const review = await storage.createPeerReview({
+        reviewerId: req.user.userId,
+        targetId,
+        targetType,
+        rating,
+        comments,
+        helpful: false,
+      });
+
+      res.json(review);
+    } catch (error) {
+      res.status(500).json({ message: "Failed to create peer review", error: (error as Error).message });
+    }
+  });
+
+  // Progress and achievements
+  app.get("/api/progress", authenticateToken, async (req: any, res) => {
+    try {
+      const progress = await storage.getUserProgress(req.user.userId);
+      res.json(progress);
+    } catch (error) {
+      res.status(500).json({ message: "Failed to get progress", error: (error as Error).message });
+    }
+  });
+
+  app.get("/api/achievements", authenticateToken, async (req: any, res) => {
+    try {
+      const achievements = await storage.getUserAchievements(req.user.userId);
+      res.json(achievements);
+    } catch (error) {
+      res.status(500).json({ message: "Failed to get achievements", error: (error as Error).message });
+    }
+  });
+
+  const httpServer = createServer(app);
+  return httpServer;
+}

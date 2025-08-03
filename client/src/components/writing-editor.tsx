@@ -1,0 +1,201 @@
+import { useState, useEffect } from "react";
+import { Card, CardContent } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Textarea } from "@/components/ui/textarea";
+import { Badge } from "@/components/ui/badge";
+import { authenticatedRequest } from "@/lib/auth";
+import { useToast } from "@/hooks/use-toast";
+import { AlertTriangle, Lightbulb } from "lucide-react";
+
+interface GrammarSuggestion {
+  type: 'grammar' | 'style' | 'vocabulary';
+  issue: string;
+  suggestion: string;
+  position?: { start: number; end: number };
+}
+
+interface GrammarFeedback {
+  score: number;
+  suggestions: GrammarSuggestion[];
+  correctedText: string;
+  wordCount: number;
+}
+
+export function WritingEditor() {
+  const [text, setText] = useState("");
+  const [feedback, setFeedback] = useState<GrammarFeedback | null>(null);
+  const [isAnalyzing, setIsAnalyzing] = useState(false);
+  const { toast } = useToast();
+
+  const prompt = "Describe your ideal weekend and explain why these activities make you happy.";
+
+  useEffect(() => {
+    const debounceTimeout = setTimeout(() => {
+      if (text.trim().length > 10) {
+        analyzeText();
+      }
+    }, 2000);
+
+    return () => clearTimeout(debounceTimeout);
+  }, [text]);
+
+  const analyzeText = async () => {
+    if (!text.trim()) return;
+    
+    setIsAnalyzing(true);
+    try {
+      const response = await authenticatedRequest('POST', '/api/writing/analyze', {
+        content: text,
+        prompt: prompt
+      });
+      const result = await response.json();
+      setFeedback(result.feedback);
+    } catch (error) {
+      console.error('Analysis failed:', error);
+    } finally {
+      setIsAnalyzing(false);
+    }
+  };
+
+  const applySuggestion = (suggestion: GrammarSuggestion) => {
+    if (suggestion.type === 'grammar' && feedback?.correctedText) {
+      setText(feedback.correctedText);
+      setFeedback(null);
+      toast({
+        title: "Correction Applied",
+        description: "Grammar correction has been applied to your text.",
+      });
+    }
+  };
+
+  const submitForReview = async () => {
+    if (!text.trim()) {
+      toast({
+        title: "No Content",
+        description: "Please write something before submitting.",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    try {
+      await authenticatedRequest('POST', '/api/writing/analyze', {
+        content: text,
+        prompt: prompt
+      });
+      
+      toast({
+        title: "Submitted Successfully",
+        description: "Your writing has been submitted for peer review.",
+      });
+      
+      setText("");
+      setFeedback(null);
+    } catch (error) {
+      toast({
+        title: "Submission Failed",
+        description: (error as Error).message,
+        variant: "destructive",
+      });
+    }
+  };
+
+  return (
+    <Card>
+      <CardContent className="p-6">
+        <div className="flex items-center justify-between mb-6">
+          <h3 className="text-xl font-semibold text-slate-900">Smart Writing Practice</h3>
+          <Badge variant="secondary">Real-time AI</Badge>
+        </div>
+        
+        <div className="mb-4">
+          <div className="bg-slate-50 rounded-lg p-4 mb-4">
+            <h4 className="font-medium text-slate-900 mb-2">Writing Prompt:</h4>
+            <p className="text-slate-700">{prompt}</p>
+          </div>
+        </div>
+        
+        {/* Writing Interface */}
+        <div className="relative">
+          <Textarea
+            value={text}
+            onChange={(e) => setText(e.target.value)}
+            className="w-full h-40 resize-none"
+            placeholder="Start writing your response here..."
+          />
+          
+          {/* Real-time Analysis Indicator */}
+          {isAnalyzing && (
+            <div className="absolute right-2 top-2">
+              <Badge variant="outline" className="bg-accent/10 text-accent">
+                Analyzing...
+              </Badge>
+            </div>
+          )}
+          
+          {feedback && feedback.suggestions.length > 0 && (
+            <div className="absolute right-2 top-2">
+              <Badge variant="outline" className="bg-accent/10 text-accent">
+                {feedback.suggestions.length} suggestions
+              </Badge>
+            </div>
+          )}
+        </div>
+        
+        {/* Grammar Feedback Panel */}
+        {feedback && feedback.suggestions.length > 0 && (
+          <div className="mt-4 space-y-2">
+            {feedback.suggestions.map((suggestion, index) => (
+              <div key={index} className={`border rounded-lg p-3 ${
+                suggestion.type === 'grammar' 
+                  ? 'bg-accent/5 border-accent/20' 
+                  : 'bg-blue-50 border-blue-200'
+              }`}>
+                <div className="flex items-start space-x-2">
+                  {suggestion.type === 'grammar' ? (
+                    <AlertTriangle className="text-accent w-4 h-4 mt-0.5" />
+                  ) : (
+                    <Lightbulb className="text-blue-600 w-4 h-4 mt-0.5" />
+                  )}
+                  <div className="flex-1">
+                    <p className="text-sm text-slate-900 font-medium">
+                      {suggestion.type === 'grammar' ? 'Grammar Issue' : 'Style Suggestion'}
+                    </p>
+                    <p className="text-sm text-slate-600">{suggestion.issue}</p>
+                    <p className="text-sm text-slate-600 mt-1">
+                      <strong>Suggestion:</strong> {suggestion.suggestion}
+                    </p>
+                    <Button
+                      variant="link"
+                      size="sm"
+                      className="h-auto p-0 text-primary hover:underline mt-1"
+                      onClick={() => applySuggestion(suggestion)}
+                    >
+                      Apply {suggestion.type === 'grammar' ? 'correction' : 'suggestion'}
+                    </Button>
+                  </div>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+        
+        <div className="flex justify-between items-center mt-6">
+          <div className="flex items-center space-x-4">
+            <span className="text-sm text-slate-500">
+              Words: <span className="font-medium">{text.split(/\s+/).filter(word => word.length > 0).length}</span>
+            </span>
+            {feedback && (
+              <span className="text-sm text-slate-500">
+                Grammar Score: <span className="text-secondary font-medium">{feedback.score}%</span>
+              </span>
+            )}
+          </div>
+          <Button onClick={submitForReview} disabled={!text.trim()}>
+            Submit for Review
+          </Button>
+        </div>
+      </CardContent>
+    </Card>
+  );
+}
