@@ -62,24 +62,32 @@ export async function analyzeGrammar(text: string, prompt?: string): Promise<Gra
                   type: { type: "string" },
                   issue: { type: "string" },
                   suggestion: { type: "string" }
-                }
+                },
+                required: ["type", "issue", "suggestion"]
               }
             },
             correctedText: { type: "string" },
             wordCount: { type: "number" }
-          }
+          },
+          required: ["score", "suggestions", "correctedText", "wordCount"]
         }
       },
       contents: `Original prompt: "${prompt || 'General writing practice'}"\n\nText to analyze: "${text}"`
     });
 
-    const result = JSON.parse(response.text || '{}');
+    let result;
+    try {
+      result = JSON.parse(response.text || '{}');
+    } catch (parseError) {
+      console.error('Failed to parse Gemini response:', response.text);
+      throw new Error("Invalid response format from AI service");
+    }
     
     return {
       score: Math.max(0, Math.min(100, result.score || 0)),
-      suggestions: result.suggestions || [],
+      suggestions: Array.isArray(result.suggestions) ? result.suggestions : [],
       correctedText: result.correctedText || text,
-      wordCount: result.wordCount || text.split(/\s+/).length,
+      wordCount: result.wordCount || text.split(/\s+/).filter(word => word.length > 0).length,
     };
   } catch (error) {
     console.error('Grammar analysis error:', error);

@@ -46,6 +46,8 @@ export function WritingEditor() {
     const debounceTimeout = setTimeout(() => {
       if (text.trim().length > 10) {
         analyzeText();
+      } else {
+        setFeedback(null);
       }
     }, 2000);
 
@@ -76,12 +78,17 @@ export function WritingEditor() {
   };
 
   const applySuggestion = (suggestion: GrammarSuggestion) => {
-    if (suggestion.type === 'grammar' && feedback?.correctedText) {
+    if (feedback?.correctedText) {
       setText(feedback.correctedText);
       setFeedback(null);
       toast({
-        title: "Correction Applied",
-        description: "Grammar correction has been applied to your text.",
+        title: "Suggestion Applied",
+        description: `${suggestion.type === 'grammar' ? 'Grammar correction' : 'Style suggestion'} has been applied to your text.`,
+      });
+    } else {
+      toast({
+        title: "Manual Edit Needed",
+        description: suggestion.suggestion,
       });
     }
   };
@@ -191,8 +198,9 @@ export function WritingEditor() {
               </div>
               
               {/* Grammar Feedback Panel */}
-              {feedback && feedback.suggestions.length > 0 && (
+              {feedback && feedback.suggestions && feedback.suggestions.length > 0 && (
                 <div className="mt-4 space-y-2">
+                  <h4 className="font-medium text-slate-900 mb-2">AI Suggestions:</h4>
                   {feedback.suggestions.map((suggestion, index) => (
                     <div key={index} className={`border rounded-lg p-3 ${
                       suggestion.type === 'grammar' 
