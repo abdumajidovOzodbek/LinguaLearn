@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Navigation } from "@/components/navigation";
 import { SpeakingPractice } from "@/components/speaking-practice";
+import { VocabularyPractice } from "@/components/vocabulary-practice";
 import { WritingEditor } from "@/components/writing-editor";
 import { ChatBuddy } from "@/components/chat-buddy";
 import { CommunityReviews } from "@/components/community-reviews";
@@ -22,7 +23,7 @@ export default function Dashboard() {
   return (
     <div className="min-h-screen bg-slate-50">
       <Navigation />
-      
+
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
         {/* User Dashboard */}
         <div className="mb-8">
@@ -146,7 +147,7 @@ export default function Dashboard() {
 
         {/* Main Content Area with Tabs */}
         <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-6">
-          <TabsList className="grid w-full grid-cols-5">
+          <TabsList className="grid w-full grid-cols-6">
             <TabsTrigger value="dashboard" className="flex items-center space-x-2">
               <Home className="w-4 h-4" />
               <span className="hidden sm:inline">Dashboard</span>
@@ -158,6 +159,10 @@ export default function Dashboard() {
             <TabsTrigger value="writing" className="flex items-center space-x-2">
               <PenTool className="w-4 h-4" />
               <span className="hidden sm:inline">Writing</span>
+            </TabsTrigger>
+              <TabsTrigger value="vocabulary" className="flex items-center space-x-2">
+              <BookOpen className="w-4 h-4" />
+              <span className="hidden sm:inline">Vocabulary</span>
             </TabsTrigger>
             <TabsTrigger value="chat" className="flex items-center space-x-2">
               <Bot className="w-4 h-4" />
@@ -179,7 +184,7 @@ export default function Dashboard() {
                 <Card>
                   <CardContent className="p-6">
                     <h3 className="text-lg font-semibold text-slate-900 mb-4">Recent Achievements</h3>
-                    
+
                     <div className="space-y-3">
                       <div className="flex items-center space-x-3">
                         <div className="w-10 h-10 bg-accent/10 rounded-lg flex items-center justify-center">
@@ -190,7 +195,7 @@ export default function Dashboard() {
                           <p className="text-xs text-slate-500">7 days in a row</p>
                         </div>
                       </div>
-                      
+
                       <div className="flex items-center space-x-3">
                         <div className="w-10 h-10 bg-secondary/10 rounded-lg flex items-center justify-center">
                           <Star className="text-secondary w-5 h-5" />
@@ -200,7 +205,7 @@ export default function Dashboard() {
                           <p className="text-xs text-slate-500">100% accuracy</p>
                         </div>
                       </div>
-                      
+
                       <div className="flex items-center space-x-3">
                         <div className="w-10 h-10 bg-purple-100 rounded-lg flex items-center justify-center">
                           <Heart className="text-purple-600 w-5 h-5" />
@@ -211,7 +216,7 @@ export default function Dashboard() {
                         </div>
                       </div>
                     </div>
-                    
+
                     <div className="mt-4 pt-4 border-t border-slate-200">
                       <div className="flex items-center justify-between text-sm">
                         <span className="text-slate-600">Next Level Progress</span>
@@ -229,6 +234,10 @@ export default function Dashboard() {
 
           <TabsContent value="speaking">
             <SpeakingPractice />
+          </TabsContent>
+
+             <TabsContent value="vocabulary">
+            <VocabularyPractice />
           </TabsContent>
 
           <TabsContent value="writing">
