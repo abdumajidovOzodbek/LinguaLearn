@@ -57,6 +57,8 @@ export function ChatBuddy() {
           .map(result => result.transcript)
           .join('');
 
+        console.log('Speech recognition result:', transcript, 'Final:', event.results[0].isFinal);
+
         if (event.results[0].isFinal) {
           if (isInVoiceCall) {
             // In voice call mode, auto-send the message
@@ -68,17 +70,37 @@ export function ChatBuddy() {
         }
       };
 
-      recognition.onerror = () => {
+      recognition.onerror = (event) => {
+        console.error('Speech recognition error:', event.error);
         setIsListening(false);
-        toast({
-          title: "Speech Recognition Error",
-          description: "Could not capture your voice. Please try again.",
-          variant: "destructive",
-        });
+        
+        // Don't show error for common issues that we can recover from
+        if (event.error !== 'no-speech' && event.error !== 'aborted') {
+          toast({
+            title: "Speech Recognition Error",
+            description: `Could not capture your voice: ${event.error}. Trying again...`,
+            variant: "destructive",
+          });
+        }
+        
+        // Auto-restart listening in voice call mode after error
+        if (isInVoiceCall && event.error !== 'aborted') {
+          setTimeout(() => {
+            startContinuousListening();
+          }, 1500);
+        }
       };
 
       recognition.onend = () => {
+        console.log('Speech recognition ended');
         setIsListening(false);
+        
+        // Auto-restart listening in voice call mode if not manually stopped
+        if (isInVoiceCall && !isSpeaking) {
+          setTimeout(() => {
+            startContinuousListening();
+          }, 1000);
+        }
       };
 
       setRecognition(recognition);
@@ -234,13 +256,27 @@ export function ChatBuddy() {
   };
 
   const startContinuousListening = () => {
-    if (recognition && isInVoiceCall) {
-      recognition.start();
+    if (recognition && isInVoiceCall && !isListening && !isSpeaking) {
+      try {
+        recognition.start();
+        console.log('Started listening for voice input');
+      } catch (error) {
+        console.log('Recognition already started or error:', error);
+        // If recognition is already running, that's fine
+      }
     }
   };
 
   const handleVoiceMessage = async (transcript: string) => {
-    if (!transcript.trim()) return;
+    if (!transcript.trim()) {
+      // Restart listening if transcript is empty
+      setTimeout(() => {
+        if (isInVoiceCall) {
+          startContinuousListening();
+        }
+      }, 500);
+      return;
+    }
 
     const userMessage: Message = {
       sender: 'user',
@@ -273,14 +309,7 @@ export function ChatBuddy() {
       }
 
       // Speak the response immediately
-      speakResponse(data.response);
-
-      // Continue listening after AI finishes speaking
-      setTimeout(() => {
-        if (isInVoiceCall && !isSpeaking) {
-          startContinuousListening();
-        }
-      }, 1000);
+      await speakResponse(data.response);
 
     } catch (error) {
       console.error('Failed to send voice message:', error);
@@ -289,39 +318,66 @@ export function ChatBuddy() {
         description: "Couldn't process your voice message. Please try again.",
         variant: "destructive",
       });
+      
+      // Restart listening even after error
+      setTimeout(() => {
+        if (isInVoiceCall) {
+          startContinuousListening();
+        }
+      }, 1000);
     } finally {
       setIsLoading(false);
     }
   };
 
-  const speakResponse = (text: string) => {
-    if ('speechSynthesis' in window) {
-      setIsSpeaking(true);
-      
-      // Cancel any ongoing speech
-      speechSynthesis.cancel();
-      
-      const utterance = new SpeechSynthesisUtterance(text);
-      utterance.rate = 0.9;
-      utterance.pitch = 1;
-      utterance.volume = 0.8;
-      
-      utterance.onend = () => {
-        setIsSpeaking(false);
-        // Auto-start listening again if in voice call mode
+  const speakResponse = (text: string): Promise<void> => {
+    return new Promise((resolve) => {
+      if ('speechSynthesis' in window) {
+        setIsSpeaking(true);
+        
+        // Cancel any ongoing speech
+        speechSynthesis.cancel();
+        
+        const utterance = new SpeechSynthesisUtterance(text);
+        utterance.rate = 0.9;
+        utterance.pitch = 1;
+        utterance.volume = 0.8;
+        
+        utterance.onend = () => {
+          setIsSpeaking(false);
+          console.log('AI finished speaking, restarting listening...');
+          // Auto-start listening again after AI finishes speaking
+          setTimeout(() => {
+            if (isInVoiceCall) {
+              startContinuousListening();
+            }
+          }, 800);
+          resolve();
+        };
+        
+        utterance.onerror = (error) => {
+          console.error('Speech synthesis error:', error);
+          setIsSpeaking(false);
+          // Still restart listening on error
+          setTimeout(() => {
+            if (isInVoiceCall) {
+              startContinuousListening();
+            }
+          }, 800);
+          resolve();
+        };
+        
+        speechSynthesis.speak(utterance);
+      } else {
+        // If speech synthesis not available, just restart listening
         setTimeout(() => {
           if (isInVoiceCall) {
             startContinuousListening();
           }
         }, 500);
-      };
-      
-      utterance.onerror = () => {
-        setIsSpeaking(false);
-      };
-      
-      speechSynthesis.speak(utterance);
-    }
+        resolve();
+      }
+    });
   };
 
   const handleKeyPress = (e: React.KeyboardEvent) => {
@@ -470,14 +526,18 @@ export function ChatBuddy() {
               <div className="flex items-center justify-center space-x-2">
                 <div className={`w-3 h-3 rounded-full ${isListening ? "bg-red-500 animate-pulse" : "bg-gray-400"}`}></div>
                 <span className="text-sm font-medium">
-                  {isListening ? "Listening..." : isSpeaking ? "AI Speaking..." : "Voice Call Active"}
+                  {isListening ? "🎤 Listening..." : 
+                   isSpeaking ? "🔊 AI Speaking..." : 
+                   isLoading ? "🤔 Processing..." :
+                   "📞 Voice Call Active"}
                 </span>
-                <div className={`w-3 h-3 rounded-full ${isSpeaking ? "bg-blue-500 animate-pulse" : "bg-gray-400"}`}></div>
+                <div className={`w-3 h-3 rounded-full ${isSpeaking ? "bg-blue-500 animate-pulse" : isLoading ? "bg-yellow-500 animate-pulse" : "bg-gray-400"}`}></div>
               </div>
               <p className="text-xs text-slate-600">
-                {isListening ? "Speak naturally, I'm listening" : 
+                {isListening ? "Speak naturally, I'm listening to you" : 
                  isSpeaking ? "AI is responding with voice" : 
-                 "Say something to continue the conversation"}
+                 isLoading ? "Processing your message..." :
+                 "Speak anytime - I'll automatically listen and respond"}
               </p>
               <Button
                 onClick={endVoiceCall}
