@@ -1,329 +1,572 @@
 
-import { 
-  type User, 
-  type InsertUser, 
-  type Lesson, 
-  type InsertLesson,
-  type UserProgress,
-  type InsertUserProgress,
-  type VoiceAnalysis,
-  type InsertVoiceAnalysis,
-  type WritingSample,
-  type InsertWritingSample,
-  type ChatSession,
-  type InsertChatSession,
-  type PeerReview,
-  type InsertPeerReview,
-  type Achievement,
-  type InsertAchievement
-} from "@shared/schema";
-import { MongoClient, Db, Collection, ObjectId } from "mongodb";
-import bcrypt from "bcrypt";
+import { MongoClient, Db, ObjectId } from 'mongodb';
+import bcrypt from 'bcrypt';
+import { insertUserSchema, insertWritingSampleSchema, insertVoiceAnalysisSchema, insertChatSessionSchema } from '@shared/schema';
 
-export interface IStorage {
-  // User management
-  getUser(id: string): Promise<User | undefined>;
-  getUserByUsername(username: string): Promise<User | undefined>;
-  getUserByEmail(email: string): Promise<User | undefined>;
-  createUser(user: InsertUser): Promise<User>;
-  updateUser(id: string, updates: Partial<User>): Promise<User | undefined>;
-  
-  // Lessons
-  getAllLessons(): Promise<Lesson[]>;
-  getLesson(id: string): Promise<Lesson | undefined>;
-  createLesson(lesson: InsertLesson): Promise<Lesson>;
-  getLessonsByCategory(category: string): Promise<Lesson[]>;
-  
-  // User Progress
-  getUserProgress(userId: string): Promise<UserProgress[]>;
-  createUserProgress(progress: InsertUserProgress): Promise<UserProgress>;
-  updateUserProgress(id: string, updates: Partial<UserProgress>): Promise<UserProgress | undefined>;
-  
-  // Voice Analysis
-  createVoiceAnalysis(analysis: InsertVoiceAnalysis): Promise<VoiceAnalysis>;
-  getUserVoiceAnalysis(userId: string): Promise<VoiceAnalysis[]>;
-  
-  // Writing Samples
-  createWritingSample(sample: InsertWritingSample): Promise<WritingSample>;
-  getUserWritingSamples(userId: string): Promise<WritingSample[]>;
-  getWritingSample(id: string): Promise<WritingSample | undefined>;
-  
-  // Chat Sessions
-  createChatSession(session: InsertChatSession): Promise<ChatSession>;
-  getUserChatSessions(userId: string): Promise<ChatSession[]>;
-  updateChatSession(id: string, messages: any[]): Promise<ChatSession | undefined>;
-  
-  // Peer Reviews
-  createPeerReview(review: InsertPeerReview): Promise<PeerReview>;
-  getPeerReviewsForTarget(targetId: string): Promise<PeerReview[]>;
-  getPendingReviews(limit?: number): Promise<(WritingSample | VoiceAnalysis)[]>;
-  
-  // Achievements
-  createAchievement(achievement: InsertAchievement): Promise<Achievement>;
-  getUserAchievements(userId: string): Promise<Achievement[]>;
+export interface User {
+  id: string;
+  username: string;
+  email: string;
+  password: string;
+  level: number;
+  streak: number;
+  totalPoints: number;
+  weeklyGoal: number;
+  createdAt: Date;
+  updatedAt: Date;
 }
 
-export class MongoStorage implements IStorage {
-  private client: MongoClient;
-  private db: Db;
-  private users: Collection<User>;
-  private lessons: Collection<Lesson>;
-  private userProgress: Collection<UserProgress>;
-  private voiceAnalysis: Collection<VoiceAnalysis>;
-  private writingSamples: Collection<WritingSample>;
-  private chatSessions: Collection<ChatSession>;
-  private peerReviews: Collection<PeerReview>;
-  private achievements: Collection<Achievement>;
+export interface Lesson {
+  id: string;
+  title: string;
+  description: string;
+  category: string;
+  difficulty: string;
+  content: string;
+  duration: number;
+  tags: string[];
+  createdAt: Date;
+}
 
-  constructor(connectionString: string) {
-    this.client = new MongoClient(connectionString);
-    this.db = this.client.db("linguaai");
-    this.users = this.db.collection("users");
-    this.lessons = this.db.collection("lessons");
-    this.userProgress = this.db.collection("userProgress");
-    this.voiceAnalysis = this.db.collection("voiceAnalysis");
-    this.writingSamples = this.db.collection("writingSamples");
-    this.chatSessions = this.db.collection("chatSessions");
-    this.peerReviews = this.db.collection("peerReviews");
-    this.achievements = this.db.collection("achievements");
-    
+export interface WritingSample {
+  id: string;
+  userId: string;
+  content: string;
+  prompt: string | null;
+  aiFeedback: any;
+  grammarScore: number;
+  wordCount: number;
+  createdAt: Date;
+}
+
+export interface VoiceAnalysis {
+  id: string;
+  userId: string;
+  transcript: string;
+  pronunciationScore: number;
+  fluencyScore: number;
+  feedback: string;
+  audioUrl: string | null;
+  createdAt: Date;
+}
+
+export interface ChatSession {
+  id: string;
+  userId: string;
+  messages: any[];
+  context: string | null;
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+export interface PeerReview {
+  id: string;
+  reviewerId: string;
+  targetId: string;
+  targetType: string;
+  rating: number;
+  comments: string;
+  helpful: boolean;
+  createdAt: Date;
+}
+
+class MongoStorage {
+  private client: MongoClient;
+  private db: Db | null = null;
+
+  constructor(uri: string) {
+    this.client = new MongoClient(uri);
     this.connect();
   }
 
-  private async connect() {
+  async connect() {
     try {
       await this.client.connect();
+      this.db = this.client.db('lingua-ai');
       console.log('Connected to MongoDB');
+      
+      // Initialize with sample data if collections are empty
       await this.initializeSampleData();
     } catch (error) {
-      console.error('Failed to connect to MongoDB:', error);
+      console.error('MongoDB connection error:', error);
     }
   }
 
   private async initializeSampleData() {
-    const lessonCount = await this.lessons.countDocuments();
-    if (lessonCount === 0) {
-      const sampleLessons: InsertLesson[] = [
+    if (!this.db) return;
+
+    // Check if lessons collection is empty and add sample lessons
+    const lessonsCount = await this.db.collection('lessons').countDocuments();
+    if (lessonsCount === 0) {
+      const sampleLessons = [
         {
-          title: "Past Perfect Tense",
-          content: "Learn to use past perfect tense in complex sentences and storytelling.",
-          difficulty: "intermediate",
+          _id: new ObjectId(),
+          title: "Past Tense Mastery",
+          description: "Learn regular and irregular past tense forms with interactive exercises",
           category: "grammar",
-          duration: 15,
-          rating: 3
-        },
-        {
-          title: "American vs British Accents",
-          content: "Learn to distinguish and practice different English accents effectively.",
-          difficulty: "advanced",
-          category: "pronunciation",
-          duration: 10,
-          rating: 4
-        },
-        {
-          title: "Business English Essentials",
-          content: "Professional vocabulary and phrases for workplace communication.",
           difficulty: "intermediate",
-          category: "vocabulary",
+          content: "In this lesson, we'll explore past tense forms...",
           duration: 20,
-          rating: 5
+          tags: ["grammar", "past-tense", "verbs"],
+          createdAt: new Date()
+        },
+        {
+          _id: new ObjectId(),
+          title: "Business Email Writing",
+          description: "Professional communication skills for workplace success",
+          category: "writing",
+          difficulty: "advanced",
+          content: "Professional email writing requires...",
+          duration: 30,
+          tags: ["business", "email", "professional"],
+          createdAt: new Date()
+        },
+        {
+          _id: new ObjectId(),
+          title: "Pronunciation Fundamentals",
+          description: "Master English sounds and improve your accent",
+          category: "speaking",
+          difficulty: "beginner",
+          content: "English pronunciation can be challenging...",
+          duration: 25,
+          tags: ["pronunciation", "speaking", "accent"],
+          createdAt: new Date()
         }
       ];
+      
+      await this.db.collection('lessons').insertMany(sampleLessons);
+    }
 
-      for (const lesson of sampleLessons) {
-        await this.createLesson(lesson);
-      }
+    // Add sample writing samples for community reviews
+    const writingSamplesCount = await this.db.collection('writingSamples').countDocuments();
+    if (writingSamplesCount === 0) {
+      const sampleWritings = [
+        {
+          _id: new ObjectId(),
+          userId: "sample-user-1",
+          content: "Climate change is one of the most pressing issues of our time. Rising temperatures and extreme weather patterns affect millions of people worldwide.",
+          prompt: "Write about environmental issues",
+          aiFeedback: { score: 85, suggestions: [] },
+          grammarScore: 85,
+          wordCount: 25,
+          createdAt: new Date()
+        },
+        {
+          _id: new ObjectId(),
+          userId: "sample-user-2", 
+          content: "Technology has revolutionized the way we communicate. Social media platforms connect people across the globe instantly.",
+          prompt: "Discuss the impact of technology",
+          aiFeedback: { score: 90, suggestions: [] },
+          grammarScore: 90,
+          wordCount: 20,
+          createdAt: new Date()
+        }
+      ];
+      
+      await this.db.collection('writingSamples').insertMany(sampleWritings);
+    }
+
+    // Add sample voice analyses
+    const voiceAnalysesCount = await this.db.collection('voiceAnalyses').countDocuments();
+    if (voiceAnalysesCount === 0) {
+      const sampleVoices = [
+        {
+          _id: new ObjectId(),
+          userId: "sample-user-3",
+          transcript: "The weather today is beautiful",
+          pronunciationScore: 82,
+          fluencyScore: 78,
+          feedback: "Good pronunciation overall, work on word stress",
+          audioUrl: null,
+          createdAt: new Date()
+        }
+      ];
+      
+      await this.db.collection('voiceAnalyses').insertMany(sampleVoices);
     }
   }
 
-  private convertToDocument(doc: any): any {
-    if (doc && doc._id) {
-      return { ...doc, id: doc._id.toString() };
-    }
-    return doc;
-  }
-
-  async getUser(id: string): Promise<User | undefined> {
-    const user = await this.users.findOne({ _id: new ObjectId(id) });
-    return user ? this.convertToDocument(user) : undefined;
-  }
-
-  async getUserByUsername(username: string): Promise<User | undefined> {
-    const user = await this.users.findOne({ username });
-    return user ? this.convertToDocument(user) : undefined;
-  }
-
-  async getUserByEmail(email: string): Promise<User | undefined> {
-    const user = await this.users.findOne({ email });
-    return user ? this.convertToDocument(user) : undefined;
-  }
-
-  async createUser(insertUser: InsertUser): Promise<User> {
-    const hashedPassword = await bcrypt.hash(insertUser.password, 10);
-    const user = { 
-      ...insertUser, 
+  // User methods
+  async createUser(userData: any): Promise<User> {
+    if (!this.db) throw new Error('Database not connected');
+    
+    const hashedPassword = await bcrypt.hash(userData.password, 12);
+    const user = {
+      _id: new ObjectId(),
+      username: userData.username,
+      email: userData.email,
       password: hashedPassword,
-      level: insertUser.level || 1,
-      streak: insertUser.streak || 0,
-      totalPoints: insertUser.totalPoints || 0,
-      weeklyGoal: insertUser.weeklyGoal || 7,
-      createdAt: new Date()
+      level: 1,
+      streak: 0,
+      totalPoints: 0,
+      weeklyGoal: 5,
+      createdAt: new Date(),
+      updatedAt: new Date()
     };
-    const result = await this.users.insertOne(user);
-    return this.convertToDocument({ ...user, _id: result.insertedId });
+
+    await this.db.collection('users').insertOne(user);
+    return {
+      id: user._id.toString(),
+      username: user.username,
+      email: user.email,
+      password: user.password,
+      level: user.level,
+      streak: user.streak,
+      totalPoints: user.totalPoints,
+      weeklyGoal: user.weeklyGoal,
+      createdAt: user.createdAt,
+      updatedAt: user.updatedAt
+    };
   }
 
-  async updateUser(id: string, updates: Partial<User>): Promise<User | undefined> {
-    const result = await this.users.findOneAndUpdate(
+  async getUserByEmail(email: string): Promise<User | null> {
+    if (!this.db) throw new Error('Database not connected');
+    
+    const user = await this.db.collection('users').findOne({ email });
+    if (!user) return null;
+
+    return {
+      id: user._id.toString(),
+      username: user.username,
+      email: user.email,
+      password: user.password,
+      level: user.level || 1,
+      streak: user.streak || 0,
+      totalPoints: user.totalPoints || 0,
+      weeklyGoal: user.weeklyGoal || 5,
+      createdAt: user.createdAt,
+      updatedAt: user.updatedAt
+    };
+  }
+
+  async getUser(id: string): Promise<User | null> {
+    if (!this.db) throw new Error('Database not connected');
+    
+    const user = await this.db.collection('users').findOne({ _id: new ObjectId(id) });
+    if (!user) return null;
+
+    return {
+      id: user._id.toString(),
+      username: user.username,
+      email: user.email,
+      password: user.password,
+      level: user.level || 1,
+      streak: user.streak || 0,
+      totalPoints: user.totalPoints || 0,
+      weeklyGoal: user.weeklyGoal || 5,
+      createdAt: user.createdAt,
+      updatedAt: user.updatedAt
+    };
+  }
+
+  async updateUser(id: string, updates: Partial<User>): Promise<User | null> {
+    if (!this.db) throw new Error('Database not connected');
+    
+    const result = await this.db.collection('users').findOneAndUpdate(
       { _id: new ObjectId(id) },
-      { $set: updates },
+      { $set: { ...updates, updatedAt: new Date() } },
       { returnDocument: 'after' }
     );
-    return result ? this.convertToDocument(result) : undefined;
+
+    if (!result) return null;
+
+    return {
+      id: result._id.toString(),
+      username: result.username,
+      email: result.email,
+      password: result.password,
+      level: result.level,
+      streak: result.streak,
+      totalPoints: result.totalPoints,
+      weeklyGoal: result.weeklyGoal,
+      createdAt: result.createdAt,
+      updatedAt: result.updatedAt
+    };
   }
 
+  // Lesson methods
   async getAllLessons(): Promise<Lesson[]> {
-    const lessons = await this.lessons.find({}).toArray();
-    return lessons.map(lesson => this.convertToDocument(lesson));
-  }
-
-  async getLesson(id: string): Promise<Lesson | undefined> {
-    const lesson = await this.lessons.findOne({ _id: new ObjectId(id) });
-    return lesson ? this.convertToDocument(lesson) : undefined;
-  }
-
-  async createLesson(insertLesson: InsertLesson): Promise<Lesson> {
-    const lesson = { ...insertLesson };
-    const result = await this.lessons.insertOne(lesson);
-    return this.convertToDocument({ ...lesson, _id: result.insertedId });
+    if (!this.db) throw new Error('Database not connected');
+    
+    const lessons = await this.db.collection('lessons').find().toArray();
+    return lessons.map(lesson => ({
+      id: lesson._id.toString(),
+      title: lesson.title,
+      description: lesson.description,
+      category: lesson.category,
+      difficulty: lesson.difficulty,
+      content: lesson.content,
+      duration: lesson.duration,
+      tags: lesson.tags || [],
+      createdAt: lesson.createdAt
+    }));
   }
 
   async getLessonsByCategory(category: string): Promise<Lesson[]> {
-    const lessons = await this.lessons.find({ category }).toArray();
-    return lessons.map(lesson => this.convertToDocument(lesson));
+    if (!this.db) throw new Error('Database not connected');
+    
+    const lessons = await this.db.collection('lessons').find({ category }).toArray();
+    return lessons.map(lesson => ({
+      id: lesson._id.toString(),
+      title: lesson.title,
+      description: lesson.description,
+      category: lesson.category,
+      difficulty: lesson.difficulty,
+      content: lesson.content,
+      duration: lesson.duration,
+      tags: lesson.tags || [],
+      createdAt: lesson.createdAt
+    }));
   }
 
-  async getUserProgress(userId: string): Promise<UserProgress[]> {
-    const progress = await this.userProgress.find({ userId }).toArray();
-    return progress.map(p => this.convertToDocument(p));
-  }
-
-  async createUserProgress(insertProgress: InsertUserProgress): Promise<UserProgress> {
-    const progress = { 
-      ...insertProgress,
-      completed: insertProgress.completed || false,
-      completedAt: insertProgress.completed ? new Date() : undefined
-    };
-    const result = await this.userProgress.insertOne(progress);
-    return this.convertToDocument({ ...progress, _id: result.insertedId });
-  }
-
-  async updateUserProgress(id: string, updates: Partial<UserProgress>): Promise<UserProgress | undefined> {
-    const updateDoc = { 
-      ...updates,
-      completedAt: updates.completed ? new Date() : undefined
-    };
-    const result = await this.userProgress.findOneAndUpdate(
-      { _id: new ObjectId(id) },
-      { $set: updateDoc },
-      { returnDocument: 'after' }
-    );
-    return result ? this.convertToDocument(result) : undefined;
-  }
-
-  async createVoiceAnalysis(insertAnalysis: InsertVoiceAnalysis): Promise<VoiceAnalysis> {
-    const analysis = { 
-      ...insertAnalysis,
+  // Writing methods
+  async createWritingSample(data: any): Promise<WritingSample> {
+    if (!this.db) throw new Error('Database not connected');
+    
+    const sample = {
+      _id: new ObjectId(),
+      userId: data.userId,
+      content: data.content,
+      prompt: data.prompt,
+      aiFeedback: data.aiFeedback,
+      grammarScore: data.grammarScore,
+      wordCount: data.wordCount,
       createdAt: new Date()
     };
-    const result = await this.voiceAnalysis.insertOne(analysis);
-    return this.convertToDocument({ ...analysis, _id: result.insertedId });
-  }
 
-  async getUserVoiceAnalysis(userId: string): Promise<VoiceAnalysis[]> {
-    const analyses = await this.voiceAnalysis.find({ userId }).toArray();
-    return analyses.map(analysis => this.convertToDocument(analysis));
-  }
-
-  async createWritingSample(insertSample: InsertWritingSample): Promise<WritingSample> {
-    const sample = { 
-      ...insertSample,
-      createdAt: new Date()
+    await this.db.collection('writingSamples').insertOne(sample);
+    return {
+      id: sample._id.toString(),
+      userId: sample.userId,
+      content: sample.content,
+      prompt: sample.prompt,
+      aiFeedback: sample.aiFeedback,
+      grammarScore: sample.grammarScore,
+      wordCount: sample.wordCount,
+      createdAt: sample.createdAt
     };
-    const result = await this.writingSamples.insertOne(sample);
-    return this.convertToDocument({ ...sample, _id: result.insertedId });
   }
 
   async getUserWritingSamples(userId: string): Promise<WritingSample[]> {
-    const samples = await this.writingSamples.find({ userId }).toArray();
-    return samples.map(sample => this.convertToDocument(sample));
+    if (!this.db) throw new Error('Database not connected');
+    
+    const samples = await this.db.collection('writingSamples').find({ userId }).sort({ createdAt: -1 }).toArray();
+    return samples.map(sample => ({
+      id: sample._id.toString(),
+      userId: sample.userId,
+      content: sample.content,
+      prompt: sample.prompt,
+      aiFeedback: sample.aiFeedback,
+      grammarScore: sample.grammarScore,
+      wordCount: sample.wordCount,
+      createdAt: sample.createdAt
+    }));
   }
 
-  async getWritingSample(id: string): Promise<WritingSample | undefined> {
-    const sample = await this.writingSamples.findOne({ _id: new ObjectId(id) });
-    return sample ? this.convertToDocument(sample) : undefined;
-  }
-
-  async createChatSession(insertSession: InsertChatSession): Promise<ChatSession> {
-    const session = { 
-      ...insertSession,
+  // Voice analysis methods
+  async createVoiceAnalysis(data: any): Promise<VoiceAnalysis> {
+    if (!this.db) throw new Error('Database not connected');
+    
+    const analysis = {
+      _id: new ObjectId(),
+      userId: data.userId,
+      transcript: data.transcript,
+      pronunciationScore: data.pronunciationScore,
+      fluencyScore: data.fluencyScore,
+      feedback: data.feedback,
+      audioUrl: data.audioUrl,
       createdAt: new Date()
     };
-    const result = await this.chatSessions.insertOne(session);
-    return this.convertToDocument({ ...session, _id: result.insertedId });
+
+    await this.db.collection('voiceAnalyses').insertOne(analysis);
+    return {
+      id: analysis._id.toString(),
+      userId: analysis.userId,
+      transcript: analysis.transcript,
+      pronunciationScore: analysis.pronunciationScore,
+      fluencyScore: analysis.fluencyScore,
+      feedback: analysis.feedback,
+      audioUrl: analysis.audioUrl,
+      createdAt: analysis.createdAt
+    };
+  }
+
+  async getUserVoiceAnalysis(userId: string): Promise<VoiceAnalysis[]> {
+    if (!this.db) throw new Error('Database not connected');
+    
+    const analyses = await this.db.collection('voiceAnalyses').find({ userId }).sort({ createdAt: -1 }).toArray();
+    return analyses.map(analysis => ({
+      id: analysis._id.toString(),
+      userId: analysis.userId,
+      transcript: analysis.transcript,
+      pronunciationScore: analysis.pronunciationScore,
+      fluencyScore: analysis.fluencyScore,
+      feedback: analysis.feedback,
+      audioUrl: analysis.audioUrl,
+      createdAt: analysis.createdAt
+    }));
+  }
+
+  // Chat methods
+  async createChatSession(data: any): Promise<ChatSession> {
+    if (!this.db) throw new Error('Database not connected');
+    
+    const session = {
+      _id: new ObjectId(),
+      userId: data.userId,
+      messages: data.messages,
+      context: data.context,
+      createdAt: new Date(),
+      updatedAt: new Date()
+    };
+
+    await this.db.collection('chatSessions').insertOne(session);
+    return {
+      id: session._id.toString(),
+      userId: session.userId,
+      messages: session.messages,
+      context: session.context,
+      createdAt: session.createdAt,
+      updatedAt: session.updatedAt
+    };
+  }
+
+  async updateChatSession(id: string, messages: any[]): Promise<ChatSession | null> {
+    if (!this.db) throw new Error('Database not connected');
+    
+    const result = await this.db.collection('chatSessions').findOneAndUpdate(
+      { _id: new ObjectId(id) },
+      { $set: { messages, updatedAt: new Date() } },
+      { returnDocument: 'after' }
+    );
+
+    if (!result) return null;
+
+    return {
+      id: result._id.toString(),
+      userId: result.userId,
+      messages: result.messages,
+      context: result.context,
+      createdAt: result.createdAt,
+      updatedAt: result.updatedAt
+    };
   }
 
   async getUserChatSessions(userId: string): Promise<ChatSession[]> {
-    const sessions = await this.chatSessions.find({ userId }).toArray();
-    return sessions.map(session => this.convertToDocument(session));
+    if (!this.db) throw new Error('Database not connected');
+    
+    const sessions = await this.db.collection('chatSessions').find({ userId }).sort({ updatedAt: -1 }).toArray();
+    return sessions.map(session => ({
+      id: session._id.toString(),
+      userId: session.userId,
+      messages: session.messages,
+      context: session.context,
+      createdAt: session.createdAt,
+      updatedAt: session.updatedAt
+    }));
   }
 
-  async updateChatSession(id: string, messages: any[]): Promise<ChatSession | undefined> {
-    const result = await this.chatSessions.findOneAndUpdate(
-      { _id: new ObjectId(id) },
-      { $set: { messages } },
-      { returnDocument: 'after' }
-    );
-    return result ? this.convertToDocument(result) : undefined;
+  // Community/Peer review methods
+  async getPendingReviews(limit: number = 10): Promise<any[]> {
+    if (!this.db) throw new Error('Database not connected');
+    
+    // Get writing samples and voice analyses that haven't been reviewed yet
+    const writingSamples = await this.db.collection('writingSamples').find().limit(limit / 2).toArray();
+    const voiceAnalyses = await this.db.collection('voiceAnalyses').find().limit(limit / 2).toArray();
+    
+    const reviews = [
+      ...writingSamples.map(sample => ({
+        id: sample._id.toString(),
+        userId: sample.userId,
+        content: sample.content,
+        type: 'writing',
+        createdAt: sample.createdAt
+      })),
+      ...voiceAnalyses.map(analysis => ({
+        id: analysis._id.toString(),
+        userId: analysis.userId,
+        transcript: analysis.transcript,
+        type: 'speaking',
+        createdAt: analysis.createdAt
+      }))
+    ];
+
+    return reviews.slice(0, limit);
   }
 
-  async createPeerReview(insertReview: InsertPeerReview): Promise<PeerReview> {
-    const review = { 
-      ...insertReview,
-      helpful: insertReview.helpful || false,
+  async createPeerReview(data: any): Promise<PeerReview> {
+    if (!this.db) throw new Error('Database not connected');
+    
+    const review = {
+      _id: new ObjectId(),
+      reviewerId: data.reviewerId,
+      targetId: data.targetId,
+      targetType: data.targetType,
+      rating: data.rating,
+      comments: data.comments,
+      helpful: data.helpful || false,
       createdAt: new Date()
     };
-    const result = await this.peerReviews.insertOne(review);
-    return this.convertToDocument({ ...review, _id: result.insertedId });
-  }
 
-  async getPeerReviewsForTarget(targetId: string): Promise<PeerReview[]> {
-    const reviews = await this.peerReviews.find({ targetId }).toArray();
-    return reviews.map(review => this.convertToDocument(review));
-  }
-
-  async getPendingReviews(limit: number = 10): Promise<(WritingSample | VoiceAnalysis)[]> {
-    const writingSamples = await this.writingSamples.find({}).limit(limit).toArray();
-    const voiceAnalyses = await this.voiceAnalysis.find({}).limit(limit).toArray();
-    const combined = [...writingSamples, ...voiceAnalyses].slice(0, limit);
-    return combined.map(item => this.convertToDocument(item));
-  }
-
-  async createAchievement(insertAchievement: InsertAchievement): Promise<Achievement> {
-    const achievement = { 
-      ...insertAchievement,
-      earnedAt: new Date()
+    await this.db.collection('peerReviews').insertOne(review);
+    return {
+      id: review._id.toString(),
+      reviewerId: review.reviewerId,
+      targetId: review.targetId,
+      targetType: review.targetType,
+      rating: review.rating,
+      comments: review.comments,
+      helpful: review.helpful,
+      createdAt: review.createdAt
     };
-    const result = await this.achievements.insertOne(achievement);
-    return this.convertToDocument({ ...achievement, _id: result.insertedId });
   }
 
-  async getUserAchievements(userId: string): Promise<Achievement[]> {
-    const achievements = await this.achievements.find({ userId }).toArray();
-    return achievements.map(achievement => this.convertToDocument(achievement));
+  // Progress and achievements
+  async getUserProgress(userId: string): Promise<any> {
+    if (!this.db) throw new Error('Database not connected');
+    
+    const writingSamples = await this.db.collection('writingSamples').countDocuments({ userId });
+    const voiceAnalyses = await this.db.collection('voiceAnalyses').countDocuments({ userId });
+    const chatSessions = await this.db.collection('chatSessions').countDocuments({ userId });
+
+    return {
+      totalLessons: writingSamples + voiceAnalyses + chatSessions,
+      completedLessons: writingSamples + voiceAnalyses,
+      writingPractices: writingSamples,
+      speakingPractices: voiceAnalyses,
+      chatSessions,
+      streak: 0,
+      weeklyGoal: 5
+    };
+  }
+
+  async getUserAchievements(userId: string): Promise<any[]> {
+    if (!this.db) throw new Error('Database not connected');
+    
+    const progress = await this.getUserProgress(userId);
+    const achievements = [];
+
+    if (progress.writingPractices > 0) {
+      achievements.push({
+        id: 'first-writing',
+        title: 'First Steps',
+        description: 'Completed your first writing practice',
+        earnedAt: new Date()
+      });
+    }
+
+    if (progress.speakingPractices > 0) {
+      achievements.push({
+        id: 'first-speaking',
+        title: 'Breaking the Ice',
+        description: 'Completed your first speaking practice',
+        earnedAt: new Date()
+      });
+    }
+
+    return achievements;
   }
 }
 
-// Initialize MongoDB connection
 const MONGODB_URI = "mongodb+srv://ozod:1234ozod@cluster0.51dlocb.mongodb.net/?retryWrites=true&w=majority&appName=Cluster0";
 export const storage = new MongoStorage(MONGODB_URI);

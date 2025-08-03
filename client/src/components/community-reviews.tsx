@@ -55,10 +55,11 @@ export function CommunityReviews() {
   };
 
   const handleReview = (review: PendingReview) => {
+    console.log('Opening review modal for:', review);
     setSelectedReview(review);
-    setReviewModal(true);
     setRating(0);
     setComments("");
+    setReviewModal(true);
   };
 
   const submitReview = async () => {
