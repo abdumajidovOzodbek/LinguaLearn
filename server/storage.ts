@@ -1,4 +1,3 @@
-
 import { MongoClient, Db, ObjectId } from 'mongodb';
 import bcrypt from 'bcrypt';
 import { insertUserSchema, insertWritingSampleSchema, insertVoiceAnalysisSchema, insertChatSessionSchema } from '@shared/schema';
@@ -84,7 +83,7 @@ class MongoStorage {
       await this.client.connect();
       this.db = this.client.db('lingua-ai');
       console.log('Connected to MongoDB');
-      
+
       // Initialize with sample data if collections are empty
       await this.initializeSampleData();
     } catch (error) {
@@ -105,7 +104,38 @@ class MongoStorage {
           description: "Learn regular and irregular past tense forms with interactive exercises",
           category: "grammar",
           difficulty: "intermediate",
-          content: "In this lesson, we'll explore past tense forms...",
+          content: `# Past Tense Mastery
+
+## Educational Video
+<iframe width="560" height="315" src="https://www.youtube.com/embed/8LVOjJ7wA1Q" title="Past Tense - English Grammar Lesson" frameborder="0" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowfullscreen></iframe>
+
+## Learning Objectives
+- Master regular and irregular past tense forms
+- Understand when to use past tense
+- Practice with real-world examples
+
+## Regular Past Tense
+Regular verbs form the past tense by adding -ed to the base form:
+- walk → walked
+- play → played
+- study → studied
+
+## Irregular Past Tense
+Irregular verbs have unique past tense forms:
+- go → went
+- eat → ate
+- see → saw
+- buy → bought
+
+## Practice Exercises
+1. Convert these verbs to past tense: run, swim, write, dance
+2. Complete the sentences with correct past tense forms
+3. Identify regular vs irregular verbs in context
+
+## Common Mistakes to Avoid
+- Don't add -ed to irregular verbs
+- Remember spelling changes (study → studied)
+- Use past tense consistently in narratives`,
           duration: 20,
           tags: ["grammar", "past-tense", "verbs"],
           createdAt: new Date()
@@ -116,7 +146,37 @@ class MongoStorage {
           description: "Professional communication skills for workplace success",
           category: "writing",
           difficulty: "advanced",
-          content: "Professional email writing requires...",
+          content: `# Business Email Writing
+
+## Educational Video
+<iframe width="560" height="315" src="https://www.youtube.com/embed/DJdNhCTy3zs" title="Business Email Writing: How to Write Professional Emails" frameborder="0" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowfullscreen></iframe>
+
+## Professional Email Structure
+Learn to write clear, concise, and professional emails that get results.
+
+## Email Components
+1. **Subject Line**: Clear and specific
+2. **Greeting**: Professional salutation
+3. **Body**: Main message with clear purpose
+4. **Closing**: Professional sign-off
+5. **Signature**: Contact information
+
+## Best Practices
+- Keep it concise and to the point
+- Use professional language
+- Proofread before sending
+- Include clear call-to-action
+- Use proper formatting
+
+## Common Email Types
+- Request emails
+- Meeting invitations
+- Follow-up messages
+- Complaint resolution
+- Thank you notes
+
+## Templates and Examples
+We'll practice with real business scenarios and templates you can use immediately.`,
           duration: 30,
           tags: ["business", "email", "professional"],
           createdAt: new Date()
@@ -127,13 +187,42 @@ class MongoStorage {
           description: "Master English sounds and improve your accent",
           category: "speaking",
           difficulty: "beginner",
-          content: "English pronunciation can be challenging...",
+          content: `# Pronunciation Fundamentals
+
+## Educational Video
+<iframe width="560" height="315" src="https://www.youtube.com/embed/dfoRdKuSZ5E" title="English Pronunciation Training | Improve Your Accent & Speak Clearly" frameborder="0" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowfullscreen></iframe>
+
+## Sound System Overview
+English has 44 distinct sounds (phonemes) that combine to form words.
+
+## Vowel Sounds
+- Short vowels: /ɪ/, /e/, /æ/, /ʌ/, /ɒ/
+- Long vowels: /iː/, /ɑː/, /ɔː/, /uː/, /ɜː/
+- Diphthongs: /eɪ/, /aɪ/, /ɔɪ/, /aʊ/, /əʊ/
+
+## Consonant Sounds
+- Stops: /p/, /b/, /t/, /d/, /k/, /g/
+- Fricatives: /f/, /v/, /θ/, /ð/, /s/, /z/
+- Nasals: /m/, /n/, /ŋ/
+
+## Practice Techniques
+1. Listen and repeat exercises
+2. Minimal pair practice
+3. Recording and playback
+4. Tongue twisters
+5. Shadowing native speakers
+
+## Common Pronunciation Challenges
+- Th sounds (/θ/ and /ð/)
+- R and L distinction
+- Word stress patterns
+- Sentence rhythm and intonation`,
           duration: 25,
           tags: ["pronunciation", "speaking", "accent"],
           createdAt: new Date()
         }
       ];
-      
+
       await this.db.collection('lessons').insertMany(sampleLessons);
     }
 
@@ -162,7 +251,7 @@ class MongoStorage {
           createdAt: new Date()
         }
       ];
-      
+
       await this.db.collection('writingSamples').insertMany(sampleWritings);
     }
 
@@ -181,7 +270,7 @@ class MongoStorage {
           createdAt: new Date()
         }
       ];
-      
+
       await this.db.collection('voiceAnalyses').insertMany(sampleVoices);
     }
   }
@@ -189,7 +278,7 @@ class MongoStorage {
   // User methods
   async createUser(userData: any): Promise<User> {
     if (!this.db) throw new Error('Database not connected');
-    
+
     const hashedPassword = await bcrypt.hash(userData.password, 12);
     const user = {
       _id: new ObjectId(),
@@ -221,7 +310,7 @@ class MongoStorage {
 
   async getUserByEmail(email: string): Promise<User | null> {
     if (!this.db) throw new Error('Database not connected');
-    
+
     const user = await this.db.collection('users').findOne({ email });
     if (!user) return null;
 
@@ -241,7 +330,7 @@ class MongoStorage {
 
   async getUser(id: string): Promise<User | null> {
     if (!this.db) throw new Error('Database not connected');
-    
+
     const user = await this.db.collection('users').findOne({ _id: new ObjectId(id) });
     if (!user) return null;
 
@@ -261,7 +350,7 @@ class MongoStorage {
 
   async updateUser(id: string, updates: Partial<User>): Promise<User | null> {
     if (!this.db) throw new Error('Database not connected');
-    
+
     const result = await this.db.collection('users').findOneAndUpdate(
       { _id: new ObjectId(id) },
       { $set: { ...updates, updatedAt: new Date() } },
@@ -287,7 +376,7 @@ class MongoStorage {
   // Lesson methods
   async getAllLessons(): Promise<Lesson[]> {
     if (!this.db) throw new Error('Database not connected');
-    
+
     const lessons = await this.db.collection('lessons').find().toArray();
     return lessons.map(lesson => ({
       id: lesson._id.toString(),
@@ -304,7 +393,7 @@ class MongoStorage {
 
   async getLessonsByCategory(category: string): Promise<Lesson[]> {
     if (!this.db) throw new Error('Database not connected');
-    
+
     const lessons = await this.db.collection('lessons').find({ category }).toArray();
     return lessons.map(lesson => ({
       id: lesson._id.toString(),
@@ -322,7 +411,7 @@ class MongoStorage {
   // Writing methods
   async createWritingSample(data: any): Promise<WritingSample> {
     if (!this.db) throw new Error('Database not connected');
-    
+
     const sample = {
       _id: new ObjectId(),
       userId: data.userId,
@@ -349,7 +438,7 @@ class MongoStorage {
 
   async getUserWritingSamples(userId: string): Promise<WritingSample[]> {
     if (!this.db) throw new Error('Database not connected');
-    
+
     const samples = await this.db.collection('writingSamples').find({ userId }).sort({ createdAt: -1 }).toArray();
     return samples.map(sample => ({
       id: sample._id.toString(),
@@ -366,7 +455,7 @@ class MongoStorage {
   // Voice analysis methods
   async createVoiceAnalysis(data: any): Promise<VoiceAnalysis> {
     if (!this.db) throw new Error('Database not connected');
-    
+
     const analysis = {
       _id: new ObjectId(),
       userId: data.userId,
@@ -393,7 +482,7 @@ class MongoStorage {
 
   async getUserVoiceAnalysis(userId: string): Promise<VoiceAnalysis[]> {
     if (!this.db) throw new Error('Database not connected');
-    
+
     const analyses = await this.db.collection('voiceAnalyses').find({ userId }).sort({ createdAt: -1 }).toArray();
     return analyses.map(analysis => ({
       id: analysis._id.toString(),
@@ -410,7 +499,7 @@ class MongoStorage {
   // Chat methods
   async createChatSession(data: any): Promise<ChatSession> {
     if (!this.db) throw new Error('Database not connected');
-    
+
     const session = {
       _id: new ObjectId(),
       userId: data.userId,
@@ -433,7 +522,7 @@ class MongoStorage {
 
   async updateChatSession(id: string, messages: any[]): Promise<ChatSession | null> {
     if (!this.db) throw new Error('Database not connected');
-    
+
     const result = await this.db.collection('chatSessions').findOneAndUpdate(
       { _id: new ObjectId(id) },
       { $set: { messages, updatedAt: new Date() } },
@@ -454,7 +543,7 @@ class MongoStorage {
 
   async getUserChatSessions(userId: string): Promise<ChatSession[]> {
     if (!this.db) throw new Error('Database not connected');
-    
+
     const sessions = await this.db.collection('chatSessions').find({ userId }).sort({ updatedAt: -1 }).toArray();
     return sessions.map(session => ({
       id: session._id.toString(),
@@ -469,11 +558,11 @@ class MongoStorage {
   // Community/Peer review methods
   async getPendingReviews(limit: number = 10): Promise<any[]> {
     if (!this.db) throw new Error('Database not connected');
-    
+
     // Get writing samples and voice analyses that haven't been reviewed yet
     const writingSamples = await this.db.collection('writingSamples').find().limit(limit / 2).toArray();
     const voiceAnalyses = await this.db.collection('voiceAnalyses').find().limit(limit / 2).toArray();
-    
+
     const reviews = [
       ...writingSamples.map(sample => ({
         id: sample._id.toString(),
@@ -496,7 +585,7 @@ class MongoStorage {
 
   async createPeerReview(data: any): Promise<PeerReview> {
     if (!this.db) throw new Error('Database not connected');
-    
+
     const review = {
       _id: new ObjectId(),
       reviewerId: data.reviewerId,
@@ -524,7 +613,7 @@ class MongoStorage {
   // Progress and achievements
   async getUserProgress(userId: string): Promise<any> {
     if (!this.db) throw new Error('Database not connected');
-    
+
     const writingSamples = await this.db.collection('writingSamples').countDocuments({ userId });
     const voiceAnalyses = await this.db.collection('voiceAnalyses').countDocuments({ userId });
     const chatSessions = await this.db.collection('chatSessions').countDocuments({ userId });
@@ -542,7 +631,7 @@ class MongoStorage {
 
   async getUserAchievements(userId: string): Promise<any[]> {
     if (!this.db) throw new Error('Database not connected');
-    
+
     const progress = await this.getUserProgress(userId);
     const achievements = [];
 
