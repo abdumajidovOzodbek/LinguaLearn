@@ -6,7 +6,7 @@ import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { authenticatedRequest } from "@/lib/auth";
 import { useToast } from "@/hooks/use-toast";
-import { MessageCircle, Send, Bot, User, Mic, MicOff } from "lucide-react";
+import { MessageCircle, Send, Bot, User, Mic, MicOff, Phone, PhoneOff } from "lucide-react";
 
 interface Message {
   sender: 'user' | 'ai';
@@ -23,6 +23,9 @@ export function ChatBuddy() {
   const [sessionId, setSessionId] = useState<string | null>(null);
   const [isListening, setIsListening] = useState(false);
   const [recognition, setRecognition] = useState<SpeechRecognition | null>(null);
+  const [isInVoiceCall, setIsInVoiceCall] = useState(false);
+  const [isSpeaking, setIsSpeaking] = useState(false);
+  const [voiceCallActive, setVoiceCallActive] = useState(false);
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const { toast } = useToast();
@@ -55,7 +58,12 @@ export function ChatBuddy() {
           .join('');
 
         if (event.results[0].isFinal) {
-          setCurrentMessage(transcript);
+          if (isInVoiceCall) {
+            // In voice call mode, auto-send the message
+            handleVoiceMessage(transcript);
+          } else {
+            setCurrentMessage(transcript);
+          }
           setIsListening(false);
         }
       };
@@ -177,6 +185,145 @@ export function ChatBuddy() {
     }
   };
 
+  const startVoiceCall = () => {
+    setIsInVoiceCall(true);
+    setVoiceCallActive(true);
+    
+    // Add voice call start message
+    const callStartMessage: Message = {
+      sender: 'ai',
+      content: "🎙️ Voice call started! I can hear you now. Speak naturally and I'll respond with voice.",
+      timestamp: new Date()
+    };
+    setMessages(prev => [...prev, callStartMessage]);
+
+    // Start continuous listening
+    startContinuousListening();
+
+    toast({
+      title: "Voice Call Started",
+      description: "Speak naturally - AI will respond with voice",
+    });
+  };
+
+  const endVoiceCall = () => {
+    setIsInVoiceCall(false);
+    setVoiceCallActive(false);
+    setIsListening(false);
+    
+    if (recognition) {
+      recognition.stop();
+    }
+
+    // Stop any ongoing speech
+    if ('speechSynthesis' in window) {
+      speechSynthesis.cancel();
+    }
+
+    const callEndMessage: Message = {
+      sender: 'ai',
+      content: "📞 Voice call ended. You can continue chatting by typing or using voice messages.",
+      timestamp: new Date()
+    };
+    setMessages(prev => [...prev, callEndMessage]);
+
+    toast({
+      title: "Voice Call Ended",
+      description: "Back to regular chat mode",
+    });
+  };
+
+  const startContinuousListening = () => {
+    if (recognition && isInVoiceCall) {
+      recognition.start();
+    }
+  };
+
+  const handleVoiceMessage = async (transcript: string) => {
+    if (!transcript.trim()) return;
+
+    const userMessage: Message = {
+      sender: 'user',
+      content: `🎤 ${transcript}`,
+      timestamp: new Date()
+    };
+
+    setMessages(prev => [...prev, userMessage]);
+    setIsLoading(true);
+
+    try {
+      const response = await authenticatedRequest('POST', '/api/chat/message', {
+        message: transcript,
+        sessionId,
+        context: "Live voice conversation - respond naturally for voice chat"
+      });
+
+      const data = await response.json();
+      
+      const aiMessage: Message = {
+        sender: 'ai',
+        content: `🔊 ${data.response}`,
+        timestamp: new Date()
+      };
+
+      setMessages(prev => [...prev, aiMessage]);
+      
+      if (data.sessionId && !sessionId) {
+        setSessionId(data.sessionId);
+      }
+
+      // Speak the response immediately
+      speakResponse(data.response);
+
+      // Continue listening after AI finishes speaking
+      setTimeout(() => {
+        if (isInVoiceCall && !isSpeaking) {
+          startContinuousListening();
+        }
+      }, 1000);
+
+    } catch (error) {
+      console.error('Failed to send voice message:', error);
+      toast({
+        title: "Voice Message Failed",
+        description: "Couldn't process your voice message. Please try again.",
+        variant: "destructive",
+      });
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  const speakResponse = (text: string) => {
+    if ('speechSynthesis' in window) {
+      setIsSpeaking(true);
+      
+      // Cancel any ongoing speech
+      speechSynthesis.cancel();
+      
+      const utterance = new SpeechSynthesisUtterance(text);
+      utterance.rate = 0.9;
+      utterance.pitch = 1;
+      utterance.volume = 0.8;
+      
+      utterance.onend = () => {
+        setIsSpeaking(false);
+        // Auto-start listening again if in voice call mode
+        setTimeout(() => {
+          if (isInVoiceCall) {
+            startContinuousListening();
+          }
+        }, 500);
+      };
+      
+      utterance.onerror = () => {
+        setIsSpeaking(false);
+      };
+      
+      speechSynthesis.speak(utterance);
+    }
+  };
+
   const handleKeyPress = (e: React.KeyboardEvent) => {
     if (e.key === 'Enter' && !e.shiftKey) {
       e.preventDefault();
@@ -221,10 +368,30 @@ export function ChatBuddy() {
             <span>AI Chat Buddy</span>
           </CardTitle>
           <div className="flex items-center space-x-2">
-            <Badge variant="outline" className="bg-green-50 text-green-700">
-              <div className="w-2 h-2 bg-green-500 rounded-full mr-1"></div>
-              Online
+            <Badge variant="outline" className={isInVoiceCall ? "bg-red-50 text-red-700" : "bg-green-50 text-green-700"}>
+              <div className={`w-2 h-2 rounded-full mr-1 ${isInVoiceCall ? "bg-red-500 animate-pulse" : "bg-green-500"}`}></div>
+              {isInVoiceCall ? "In Call" : "Online"}
             </Badge>
+            {recognition && (
+              <Button
+                onClick={isInVoiceCall ? endVoiceCall : startVoiceCall}
+                variant={isInVoiceCall ? "destructive" : "default"}
+                size="sm"
+                className="text-xs"
+              >
+                {isInVoiceCall ? (
+                  <>
+                    <PhoneOff className="w-3 h-3 mr-1" />
+                    End Call
+                  </>
+                ) : (
+                  <>
+                    <Phone className="w-3 h-3 mr-1" />
+                    Voice Call
+                  </>
+                )}
+              </Button>
+            )}
             <Button
               variant="ghost"
               size="sm"
@@ -298,48 +465,78 @@ export function ChatBuddy() {
 
         {/* Input Area */}
         <div className="flex-shrink-0 border-t p-4">
-          <div className="flex space-x-2">
-            <Input
-              ref={inputRef}
-              value={currentMessage}
-              onChange={(e) => setCurrentMessage(e.target.value)}
-              onKeyPress={handleKeyPress}
-              placeholder={isListening ? "Listening..." : "Type or speak your message..."}
-              disabled={isLoading}
-              className="flex-1"
-            />
-            {recognition && (
-              <Button
-                onClick={isListening ? stopVoiceInput : startVoiceInput}
-                variant={isListening ? "destructive" : "outline"}
-                size="icon"
-                disabled={isLoading}
-                className={isListening ? "animate-pulse" : ""}
-              >
-                {isListening ? <MicOff className="w-4 h-4" /> : <Mic className="w-4 h-4" />}
-              </Button>
-            )}
-            <Button
-              onClick={sendMessage}
-              disabled={!currentMessage.trim() || isLoading}
-              className="bg-primary text-white hover:bg-primary/90"
-            >
-              <Send className="w-4 h-4" />
-            </Button>
-          </div>
-          <div className="flex items-center justify-between mt-2">
-            <p className="text-xs text-slate-500">
-              Practice your English conversation skills with live AI chat
-            </p>
-            {recognition && (
-              <p className="text-xs text-slate-400">
-                🎤 Voice input available
+          {isInVoiceCall ? (
+            <div className="text-center space-y-3">
+              <div className="flex items-center justify-center space-x-2">
+                <div className={`w-3 h-3 rounded-full ${isListening ? "bg-red-500 animate-pulse" : "bg-gray-400"}`}></div>
+                <span className="text-sm font-medium">
+                  {isListening ? "Listening..." : isSpeaking ? "AI Speaking..." : "Voice Call Active"}
+                </span>
+                <div className={`w-3 h-3 rounded-full ${isSpeaking ? "bg-blue-500 animate-pulse" : "bg-gray-400"}`}></div>
+              </div>
+              <p className="text-xs text-slate-600">
+                {isListening ? "Speak naturally, I'm listening" : 
+                 isSpeaking ? "AI is responding with voice" : 
+                 "Say something to continue the conversation"}
               </p>
-            )}
-          </div>
+              <Button
+                onClick={endVoiceCall}
+                variant="destructive"
+                size="sm"
+                className="mx-auto"
+              >
+                <PhoneOff className="w-4 h-4 mr-2" />
+                End Voice Call
+              </Button>
+            </div>
+          ) : (
+            <>
+              <div className="flex space-x-2">
+                <Input
+                  ref={inputRef}
+                  value={currentMessage}
+                  onChange={(e) => setCurrentMessage(e.target.value)}
+                  onKeyPress={handleKeyPress}
+                  placeholder={isListening ? "Listening..." : "Type or speak your message..."}
+                  disabled={isLoading}
+                  className="flex-1"
+                />
+                {recognition && (
+                  <Button
+                    onClick={isListening ? stopVoiceInput : startVoiceInput}
+                    variant={isListening ? "destructive" : "outline"}
+                    size="icon"
+                    disabled={isLoading}
+                    className={isListening ? "animate-pulse" : ""}
+                  >
+                    {isListening ? <MicOff className="w-4 h-4" /> : <Mic className="w-4 h-4" />}
+                  </Button>
+                )}
+                <Button
+                  onClick={sendMessage}
+                  disabled={!currentMessage.trim() || isLoading}
+                  className="bg-primary text-white hover:bg-primary/90"
+                >
+                  <Send className="w-4 h-4" />
+                </Button>
+              </div>
+              <div className="flex items-center justify-between mt-2">
+                <p className="text-xs text-slate-500">
+                  Practice your English conversation skills with live AI chat
+                </p>
+                {recognition && (
+                  <div className="flex items-center space-x-2 text-xs text-slate-400">
+                    <span>🎤 Voice input</span>
+                    <span>•</span>
+                    <span>📞 Voice call</span>
+                  </div>
+                )}
+              </div>
+            </>
+          )}
           
           {/* Quick Response Suggestions */}
-          {messages.length <= 2 && !isLoading && (
+          {messages.length <= 2 && !isLoading && !isInVoiceCall && (
             <div className="mt-3 pt-3 border-t">
               <p className="text-xs text-slate-600 mb-2">Quick conversation starters:</p>
               <div className="flex flex-wrap gap-1">
