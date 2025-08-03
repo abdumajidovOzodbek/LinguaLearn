@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { Navigation } from "@/components/navigation";
 import { SpeakingPractice } from "@/components/speaking-practice";
 import { WritingEditor } from "@/components/writing-editor";
@@ -6,11 +7,13 @@ import { CommunityReviews } from "@/components/community-reviews";
 import { LessonGrid } from "@/components/lesson-grid";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { authService } from "@/lib/auth";
-import { Mic, PenTool, Bot, Users, Flame, Gem, Medal, Star, Heart } from "lucide-react";
+import { Mic, PenTool, Bot, Users, Flame, Gem, Medal, Star, Heart, Home, BookOpen } from "lucide-react";
 
 export default function Dashboard() {
   const user = authService.getUser();
+  const [activeTab, setActiveTab] = useState("dashboard");
 
   if (!user) {
     return null;
@@ -72,7 +75,7 @@ export default function Dashboard() {
 
         {/* Quick Actions */}
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
-          <Card className="hover:shadow-md transition-shadow">
+          <Card className="hover:shadow-md transition-shadow cursor-pointer" onClick={() => setActiveTab("speaking")}>
             <CardContent className="p-6">
               <div className="flex items-center justify-between mb-4">
                 <div className="w-12 h-12 bg-red-100 rounded-lg flex items-center justify-center">
@@ -84,12 +87,12 @@ export default function Dashboard() {
               <p className="text-sm text-slate-600 mb-4">AI-powered pronunciation feedback</p>
               <div className="flex items-center justify-between">
                 <span className="text-xs text-slate-500">12 lessons completed</span>
-                <Button size="sm">Start Practice</Button>
+                <Button size="sm" onClick={(e) => { e.stopPropagation(); setActiveTab("speaking"); }}>Start Practice</Button>
               </div>
             </CardContent>
           </Card>
 
-          <Card className="hover:shadow-md transition-shadow">
+          <Card className="hover:shadow-md transition-shadow cursor-pointer" onClick={() => setActiveTab("writing")}>
             <CardContent className="p-6">
               <div className="flex items-center justify-between mb-4">
                 <div className="w-12 h-12 bg-blue-100 rounded-lg flex items-center justify-center">
@@ -101,12 +104,12 @@ export default function Dashboard() {
               <p className="text-sm text-slate-600 mb-4">Real-time grammar correction</p>
               <div className="flex items-center justify-between">
                 <span className="text-xs text-slate-500">8 essays reviewed</span>
-                <Button size="sm">Write Now</Button>
+                <Button size="sm" onClick={(e) => { e.stopPropagation(); setActiveTab("writing"); }}>Write Now</Button>
               </div>
             </CardContent>
           </Card>
 
-          <Card className="hover:shadow-md transition-shadow">
+          <Card className="hover:shadow-md transition-shadow cursor-pointer" onClick={() => setActiveTab("chat")}>
             <CardContent className="p-6">
               <div className="flex items-center justify-between mb-4">
                 <div className="w-12 h-12 bg-secondary/10 rounded-lg flex items-center justify-center">
@@ -118,12 +121,12 @@ export default function Dashboard() {
               <p className="text-sm text-slate-600 mb-4">Conversation with AI tutor</p>
               <div className="flex items-center justify-between">
                 <span className="text-xs text-slate-500">24 conversations</span>
-                <Button size="sm">Chat Now</Button>
+                <Button size="sm" onClick={(e) => { e.stopPropagation(); setActiveTab("chat"); }}>Chat Now</Button>
               </div>
             </CardContent>
           </Card>
 
-          <Card className="hover:shadow-md transition-shadow">
+          <Card className="hover:shadow-md transition-shadow cursor-pointer" onClick={() => setActiveTab("community")}>
             <CardContent className="p-6">
               <div className="flex items-center justify-between mb-4">
                 <div className="w-12 h-12 bg-purple-100 rounded-lg flex items-center justify-center">
@@ -135,79 +138,147 @@ export default function Dashboard() {
               <p className="text-sm text-slate-600 mb-4">Learn from community</p>
               <div className="flex items-center justify-between">
                 <span className="text-xs text-slate-500">3 pending reviews</span>
-                <Button size="sm">Join Now</Button>
+                <Button size="sm" onClick={(e) => { e.stopPropagation(); setActiveTab("community"); }}>Join Now</Button>
               </div>
             </CardContent>
           </Card>
         </div>
 
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
-          {/* Main Learning Area */}
-          <div className="lg:col-span-2 space-y-6">
+        {/* Main Content Area with Tabs */}
+        <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-6">
+          <TabsList className="grid w-full grid-cols-5">
+            <TabsTrigger value="dashboard" className="flex items-center space-x-2">
+              <Home className="w-4 h-4" />
+              <span className="hidden sm:inline">Dashboard</span>
+            </TabsTrigger>
+            <TabsTrigger value="speaking" className="flex items-center space-x-2">
+              <Mic className="w-4 h-4" />
+              <span className="hidden sm:inline">Speaking</span>
+            </TabsTrigger>
+            <TabsTrigger value="writing" className="flex items-center space-x-2">
+              <PenTool className="w-4 h-4" />
+              <span className="hidden sm:inline">Writing</span>
+            </TabsTrigger>
+            <TabsTrigger value="chat" className="flex items-center space-x-2">
+              <Bot className="w-4 h-4" />
+              <span className="hidden sm:inline">Chat</span>
+            </TabsTrigger>
+            <TabsTrigger value="community" className="flex items-center space-x-2">
+              <Users className="w-4 h-4" />
+              <span className="hidden sm:inline">Community</span>
+            </TabsTrigger>
+          </TabsList>
+
+          <TabsContent value="dashboard" className="space-y-8">
+            <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
+              <div className="lg:col-span-2">
+                <LessonGrid />
+              </div>
+              <div className="space-y-6">
+                {/* Progress & Achievements */}
+                <Card>
+                  <CardContent className="p-6">
+                    <h3 className="text-lg font-semibold text-slate-900 mb-4">Recent Achievements</h3>
+                    
+                    <div className="space-y-3">
+                      <div className="flex items-center space-x-3">
+                        <div className="w-10 h-10 bg-accent/10 rounded-lg flex items-center justify-center">
+                          <Medal className="text-accent w-5 h-5" />
+                        </div>
+                        <div>
+                          <p className="text-sm font-medium text-slate-900">Speaking Streak</p>
+                          <p className="text-xs text-slate-500">7 days in a row</p>
+                        </div>
+                      </div>
+                      
+                      <div className="flex items-center space-x-3">
+                        <div className="w-10 h-10 bg-secondary/10 rounded-lg flex items-center justify-center">
+                          <Star className="text-secondary w-5 h-5" />
+                        </div>
+                        <div>
+                          <p className="text-sm font-medium text-slate-900">Grammar Master</p>
+                          <p className="text-xs text-slate-500">100% accuracy</p>
+                        </div>
+                      </div>
+                      
+                      <div className="flex items-center space-x-3">
+                        <div className="w-10 h-10 bg-purple-100 rounded-lg flex items-center justify-center">
+                          <Heart className="text-purple-600 w-5 h-5" />
+                        </div>
+                        <div>
+                          <p className="text-sm font-medium text-slate-900">Community Helper</p>
+                          <p className="text-xs text-slate-500">10 peer reviews</p>
+                        </div>
+                      </div>
+                    </div>
+                    
+                    <div className="mt-4 pt-4 border-t border-slate-200">
+                      <div className="flex items-center justify-between text-sm">
+                        <span className="text-slate-600">Next Level Progress</span>
+                        <span className="font-medium text-slate-900">2,847 / 5,000 XP</span>
+                      </div>
+                      <div className="w-full bg-slate-200 rounded-full h-2 mt-2">
+                        <div className="bg-gradient-to-r from-primary to-secondary h-2 rounded-full" style={{width: "57%"}}></div>
+                      </div>
+                    </div>
+                  </CardContent>
+                </Card>
+              </div>
+            </div>
+          </TabsContent>
+
+          <TabsContent value="speaking">
             <SpeakingPractice />
+          </TabsContent>
+
+          <TabsContent value="writing">
             <WritingEditor />
-          </div>
+          </TabsContent>
 
-          {/* Sidebar */}
-          <div className="space-y-6">
-            <ChatBuddy />
-            <CommunityReviews />
-            
-            {/* Progress & Achievements */}
-            <Card>
-              <CardContent className="p-6">
-                <h3 className="text-lg font-semibold text-slate-900 mb-4">Recent Achievements</h3>
-                
-                <div className="space-y-3">
-                  <div className="flex items-center space-x-3">
-                    <div className="w-10 h-10 bg-accent/10 rounded-lg flex items-center justify-center">
-                      <Medal className="text-accent w-5 h-5" />
-                    </div>
-                    <div>
-                      <p className="text-sm font-medium text-slate-900">Speaking Streak</p>
-                      <p className="text-xs text-slate-500">7 days in a row</p>
-                    </div>
+          <TabsContent value="chat" className="grid grid-cols-1 lg:grid-cols-3 gap-8">
+            <div className="lg:col-span-2">
+              <ChatBuddy />
+            </div>
+            <div>
+              <Card>
+                <CardContent className="p-6">
+                  <h3 className="text-lg font-semibold text-slate-900 mb-4">Chat Tips</h3>
+                  <div className="space-y-3 text-sm text-slate-600">
+                    <p>• Ask questions about grammar</p>
+                    <p>• Practice conversations</p>
+                    <p>• Get pronunciation help</p>
+                    <p>• Learn new vocabulary</p>
                   </div>
-                  
-                  <div className="flex items-center space-x-3">
-                    <div className="w-10 h-10 bg-secondary/10 rounded-lg flex items-center justify-center">
-                      <Star className="text-secondary w-5 h-5" />
-                    </div>
-                    <div>
-                      <p className="text-sm font-medium text-slate-900">Grammar Master</p>
-                      <p className="text-xs text-slate-500">100% accuracy</p>
-                    </div>
-                  </div>
-                  
-                  <div className="flex items-center space-x-3">
-                    <div className="w-10 h-10 bg-purple-100 rounded-lg flex items-center justify-center">
-                      <Heart className="text-purple-600 w-5 h-5" />
-                    </div>
-                    <div>
-                      <p className="text-sm font-medium text-slate-900">Community Helper</p>
-                      <p className="text-xs text-slate-500">10 peer reviews</p>
-                    </div>
-                  </div>
-                </div>
-                
-                <div className="mt-4 pt-4 border-t border-slate-200">
-                  <div className="flex items-center justify-between text-sm">
-                    <span className="text-slate-600">Next Level Progress</span>
-                    <span className="font-medium text-slate-900">2,847 / 5,000 XP</span>
-                  </div>
-                  <div className="w-full bg-slate-200 rounded-full h-2 mt-2">
-                    <div className="bg-gradient-to-r from-primary to-secondary h-2 rounded-full" style={{width: "57%"}}></div>
-                  </div>
-                </div>
-              </CardContent>
-            </Card>
-          </div>
-        </div>
+                </CardContent>
+              </Card>
+            </div>
+          </TabsContent>
 
-        {/* Recommended Lessons */}
-        <div className="mt-8">
-          <LessonGrid />
-        </div>
+          <TabsContent value="community">
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
+              <CommunityReviews />
+              <Card>
+                <CardContent className="p-6">
+                  <h3 className="text-lg font-semibold text-slate-900 mb-4">Community Stats</h3>
+                  <div className="space-y-4">
+                    <div className="flex justify-between items-center">
+                      <span className="text-sm text-slate-600">Reviews Given</span>
+                      <span className="font-medium">24</span>
+                    </div>
+                    <div className="flex justify-between items-center">
+                      <span className="text-sm text-slate-600">Reviews Received</span>
+                      <span className="font-medium">18</span>
+                    </div>
+                    <div className="flex justify-between items-center">
+                      <span className="text-sm text-slate-600">Helpful Votes</span>
+                      <span className="font-medium">92</span>
+                    </div>
+                  </div>
+                </CardContent>
+              </Card>
+            </div>
+          </TabsContent>
+        </Tabs>
       </div>
 
       {/* Floating Action Button */}

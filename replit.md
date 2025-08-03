@@ -48,9 +48,9 @@ JWT-based authentication system with role-based access:
 # External Dependencies
 
 ## AI Services
-- **OpenAI API**: GPT-4o model for text analysis, grammar correction, and conversational AI
-- **Speech Processing**: Planned integration with Whisper API for speech-to-text functionality
-- **Natural Language Processing**: OpenAI's models for pronunciation scoring and fluency analysis
+- **Google Gemini AI**: Gemini 2.5 Flash model for text analysis, grammar correction, and conversational AI
+- **Speech Processing**: Simulated pronunciation analysis with AI feedback (ready for real speech-to-text integration)
+- **Natural Language Processing**: Gemini's models for grammar scoring and learning recommendations
 
 ## Database and Infrastructure
 - **Neon Database**: Serverless PostgreSQL hosting with connection pooling

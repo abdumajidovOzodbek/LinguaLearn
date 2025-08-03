@@ -52,6 +52,11 @@ export function WritingEditor() {
       setFeedback(result.feedback);
     } catch (error) {
       console.error('Analysis failed:', error);
+      toast({
+        title: "Analysis Error",
+        description: "Unable to analyze text. Please try again.",
+        variant: "destructive",
+      });
     } finally {
       setIsAnalyzing(false);
     }
