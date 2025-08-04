@@ -42,6 +42,9 @@ export function WritingEditor() {
   const [loading, setLoading] = useState(false);
   const [showAllSuggestions, setShowAllSuggestions] = useState(false);
   const [expandedReviews, setExpandedReviews] = useState<Set<string>>(new Set());
+  
+  // Preserve text content when switching tabs
+  const [savedText, setSavedText] = useState("");
 
   const promptsByLevel = {
     1: {
@@ -300,6 +303,7 @@ export function WritingEditor() {
       });
 
       setText("");
+      setSavedText("");
       setFeedback(null);
     } catch (error) {
       toast({
@@ -346,7 +350,17 @@ export function WritingEditor() {
 
   return (
     <div className="space-y-6">
-      <Tabs value={currentTab} onValueChange={setCurrentTab}>
+      <Tabs value={currentTab} onValueChange={(newTab) => {
+        // Save current text when switching away from write tab
+        if (currentTab === "write" && text.trim()) {
+          setSavedText(text);
+        }
+        // Restore text when returning to write tab
+        if (newTab === "write" && savedText && !text.trim()) {
+          setText(savedText);
+        }
+        setCurrentTab(newTab);
+      }}>
         <TabsList className="grid w-full grid-cols-2">
           <TabsTrigger value="write" className="flex items-center space-x-2">
             <FileText className="w-4 h-4" />
@@ -509,6 +523,7 @@ export function WritingEditor() {
                   variant="outline"
                   onClick={() => {
                     setText("");
+                    setSavedText("");
                     setFeedback(null);
                   }}
                   className="text-sm"
