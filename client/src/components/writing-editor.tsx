@@ -42,6 +42,8 @@ export function WritingEditor() {
   const [loading, setLoading] = useState(false);
   const [showAllSuggestions, setShowAllSuggestions] = useState(false);
   const [expandedReviews, setExpandedReviews] = useState<Set<string>>(new Set());
+  const [timeRemaining, setTimeRemaining] = useState<number | null>(null);
+  const [isTimerActive, setIsTimerActive] = useState(false);
 
   // Storage keys for persistence
   const TEXT_STORAGE_KEY = 'writing-editor-text';
@@ -243,6 +245,64 @@ export function WritingEditor() {
     } while (newPrompt === currentPrompt && levelPrompts.length > 1);
     setCurrentPrompt(newPrompt);
     localStorage.setItem(TOPIC_STORAGE_KEY, JSON.stringify(newPrompt));
+    // Reset timer when getting new prompt
+    setTimeRemaining(null);
+    setIsTimerActive(false);
+  };
+
+  const startTimer = () => {
+    const userLevel = getUserLevel();
+    const timeInMinutes = {
+      1: 20, // Beginner - 20 minutes
+      2: 25, // Elementary - 25 minutes  
+      3: 30, // Intermediate - 30 minutes
+      4: 35, // Upper-Intermediate - 35 minutes
+      5: 40  // Advanced - 40 minutes
+    }[userLevel] || 20;
+    
+    setTimeRemaining(timeInMinutes * 60); // Convert to seconds
+    setIsTimerActive(true);
+  };
+
+  const stopTimer = () => {
+    setIsTimerActive(false);
+  };
+
+  const resetTimer = () => {
+    setTimeRemaining(null);
+    setIsTimerActive(false);
+  };
+
+  // Timer countdown effect
+  useEffect(() => {
+    let interval: NodeJS.Timeout | null = null;
+    
+    if (isTimerActive && timeRemaining !== null && timeRemaining > 0) {
+      interval = setInterval(() => {
+        setTimeRemaining(prev => {
+          if (prev === null || prev <= 1) {
+            setIsTimerActive(false);
+            toast({
+              title: "Time's Up!",
+              description: "Your writing time has ended. You can still continue writing or submit for analysis.",
+            });
+            return 0;
+          }
+          return prev - 1;
+        });
+      }, 1000);
+    }
+
+    return () => {
+      if (interval) clearInterval(interval);
+    };
+  }, [isTimerActive, timeRemaining, toast]);
+
+  // Format time display
+  const formatTime = (seconds: number) => {
+    const mins = Math.floor(seconds / 60);
+    const secs = seconds % 60;
+    return `${mins.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}`;
   };
 
   // Load text from localStorage on component mount
@@ -321,6 +381,9 @@ export function WritingEditor() {
       return;
     }
 
+    setIsAnalyzing(true);
+    stopTimer(); // Stop timer when submitting
+
     try {
       const response = await authenticatedRequest('POST', '/api/writing/submit', {
         content: text,
@@ -342,12 +405,15 @@ export function WritingEditor() {
       setText("");
       setFeedback(null);
       localStorage.removeItem(TEXT_STORAGE_KEY);
+      resetTimer(); // Reset timer after successful submission
     } catch (error) {
       toast({
         title: "Submission Failed",
         description: (error as Error).message,
         variant: "destructive",
       });
+    } finally {
+      setIsAnalyzing(false);
     }
   };
 
@@ -427,9 +493,48 @@ export function WritingEditor() {
                   </div>
 
                   <div className="space-y-3">
-                    <div className="flex items-center space-x-4 text-sm text-slate-600">
-                      <span>⏱️ {promptsByLevel[getUserLevel() as keyof typeof promptsByLevel].timeLimit}</span>
-                      <span>📝 {promptsByLevel[getUserLevel() as keyof typeof promptsByLevel].wordCount}</span>
+                    <div className="flex items-center justify-between">
+                      <div className="flex items-center space-x-4 text-sm text-slate-600">
+                        <span>⏱️ {promptsByLevel[getUserLevel() as keyof typeof promptsByLevel].timeLimit}</span>
+                        <span>📝 {promptsByLevel[getUserLevel() as keyof typeof promptsByLevel].wordCount}</span>
+                      </div>
+                      
+                      {/* Timer Controls */}
+                      <div className="flex items-center space-x-2">
+                        {timeRemaining !== null && (
+                          <span className={`text-sm font-mono px-2 py-1 rounded ${
+                            timeRemaining <= 300 ? 'bg-red-100 text-red-700' : 
+                            timeRemaining <= 600 ? 'bg-yellow-100 text-yellow-700' : 
+                            'bg-green-100 text-green-700'
+                          }`}>
+                            {formatTime(timeRemaining)}
+                          </span>
+                        )}
+                        
+                        {!isTimerActive && timeRemaining === null && (
+                          <Button size="sm" variant="outline" onClick={startTimer}>
+                            Start Timer
+                          </Button>
+                        )}
+                        
+                        {isTimerActive && (
+                          <Button size="sm" variant="outline" onClick={stopTimer}>
+                            Pause
+                          </Button>
+                        )}
+                        
+                        {!isTimerActive && timeRemaining !== null && timeRemaining > 0 && (
+                          <Button size="sm" variant="outline" onClick={() => setIsTimerActive(true)}>
+                            Resume
+                          </Button>
+                        )}
+                        
+                        {timeRemaining !== null && (
+                          <Button size="sm" variant="ghost" onClick={resetTimer}>
+                            Reset
+                          </Button>
+                        )}
+                      </div>
                     </div>
 
                     <div className="border-l-4 border-indigo-500 pl-4">
@@ -474,9 +579,16 @@ export function WritingEditor() {
                 <Button
                   onClick={submitForReview}
                   disabled={!text.trim() || isAnalyzing}
-                  className="bg-indigo-600 hover:bg-indigo-700"
+                  className="bg-indigo-600 hover:bg-indigo-700 min-w-[160px]"
                 >
-                  {isAnalyzing ? 'Analyzing...' : 'Submit for Analysis'}
+                  {isAnalyzing ? (
+                    <div className="flex items-center space-x-2">
+                      <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin"></div>
+                      <span>Analyzing...</span>
+                    </div>
+                  ) : (
+                    'Submit for Analysis'
+                  )}
                 </Button>
               </div>
 
@@ -552,8 +664,10 @@ export function WritingEditor() {
                     setText("");
                     setFeedback(null);
                     localStorage.removeItem(TEXT_STORAGE_KEY);
+                    resetTimer();
                   }}
                   className="text-sm"
+                  disabled={isAnalyzing}
                 >
                   Clear Text
                 </Button>
