@@ -136,6 +136,23 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
       const feedback = await analyzeGrammar(content, prompt);
 
+      // Only return feedback, don't save to database
+      res.json({ feedback });
+    } catch (error) {
+      res.status(500).json({ message: "Failed to analyze writing", error: (error as Error).message });
+    }
+  });
+
+  app.post("/api/writing/submit", authenticateToken, async (req: any, res) => {
+    try {
+      const { content, prompt } = req.body;
+
+      if (!content || content.trim().length === 0) {
+        return res.status(400).json({ message: "Content is required" });
+      }
+
+      const feedback = await analyzeGrammar(content, prompt);
+
       // Save writing sample with feedback
       const writingSample = await storage.createWritingSample({
         userId: req.user.userId,
@@ -148,7 +165,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
       res.json({ feedback, sampleId: writingSample.id });
     } catch (error) {
-      res.status(500).json({ message: "Failed to analyze writing", error: (error as Error).message });
+      res.status(500).json({ message: "Failed to submit writing", error: (error as Error).message });
     }
   });
 

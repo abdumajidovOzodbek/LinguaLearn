@@ -107,7 +107,7 @@ export function WritingEditor() {
     }
 
     try {
-      const response = await authenticatedRequest('POST', '/api/writing/analyze', {
+      const response = await authenticatedRequest('POST', '/api/writing/submit', {
         content: text,
         prompt: prompt
       });
