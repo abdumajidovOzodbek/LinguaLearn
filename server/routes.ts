@@ -29,12 +29,12 @@ const authenticateToken = (req: any, res: any, next: any) => {
 };
 
 export async function registerRoutes(app: Express): Promise<Server> {
-  
+
   // Authentication routes
   app.post("/api/auth/register", async (req, res) => {
     try {
       const userData = insertUserSchema.parse(req.body);
-      
+
       // Check if user already exists
       const existingUser = await storage.getUserByEmail(userData.email);
       if (existingUser) {
@@ -43,9 +43,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
       const user = await storage.createUser(userData);
       const { password, ...userWithoutPassword } = user;
-      
+
       const token = jwt.sign({ userId: user.id, email: user.email }, JWT_SECRET, { expiresIn: '7d' });
-      
+
       res.json({ user: userWithoutPassword, token });
     } catch (error) {
       res.status(400).json({ message: "Invalid registration data", error: (error as Error).message });
@@ -55,7 +55,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.post("/api/auth/login", async (req, res) => {
     try {
       const { email, password } = req.body;
-      
+
       const user = await storage.getUserByEmail(email);
       if (!user) {
         return res.status(401).json({ message: "Invalid credentials" });
@@ -68,7 +68,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
       const { password: _, ...userWithoutPassword } = user;
       const token = jwt.sign({ userId: user.id, email: user.email }, JWT_SECRET, { expiresIn: '7d' });
-      
+
       res.json({ user: userWithoutPassword, token });
     } catch (error) {
       res.status(500).json({ message: "Login failed", error: (error as Error).message });
@@ -82,7 +82,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       if (!user) {
         return res.status(404).json({ message: "User not found" });
       }
-      
+
       const { password, ...userWithoutPassword } = user;
       res.json(userWithoutPassword);
     } catch (error) {
@@ -97,7 +97,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       if (!user) {
         return res.status(404).json({ message: "User not found" });
       }
-      
+
       const { password, ...userWithoutPassword } = user;
       res.json(userWithoutPassword);
     } catch (error) {
@@ -129,13 +129,13 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.post("/api/writing/analyze", authenticateToken, async (req: any, res) => {
     try {
       const { content, prompt } = req.body;
-      
+
       if (!content || content.trim().length === 0) {
         return res.status(400).json({ message: "Content is required" });
       }
 
       const feedback = await analyzeGrammar(content, prompt);
-      
+
       // Save writing sample with feedback
       const writingSample = await storage.createWritingSample({
         userId: req.user.userId,
@@ -170,9 +170,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
       const practiceText = req.body.text; // Get the practice text from the form
       console.log(`Analyzing speech for practice text: "${practiceText}"`);
-      
+
       const feedback = await analyzePronunciation(req.file.buffer, practiceText);
-      
+
       // Save voice analysis
       const voiceAnalysis = await storage.createVoiceAnalysis({
         userId: req.user.userId,
@@ -202,7 +202,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.post("/api/chat/message", authenticateToken, async (req: any, res) => {
     try {
       const { message, sessionId, context } = req.body;
-      
+
       let session;
       if (sessionId) {
         session = await storage.getUserChatSessions(req.user.userId).then(sessions => 
@@ -248,7 +248,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         messages: req.body.messages,
         context: req.body.context
       });
-      
+
       const session = await storage.createChatSession(chatData);
       res.json({ success: true, sessionId: session.id });
     } catch (error) {
@@ -261,7 +261,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.get("/api/dashboard/stats", authenticateToken, async (req: any, res) => {
     try {
       const userId = req.user.userId;
-      
+
       // Get user stats counts
       const [speakingCount, writingCount, chatCount, reviewCount] = await Promise.all([
         storage.getUserVoiceAnalysisCount(userId),
@@ -358,7 +358,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.post("/api/community/review", authenticateToken, async (req: any, res) => {
     try {
       const { targetId, targetType, rating, comments } = req.body;
-      
+
       const review = await storage.createPeerReview({
         reviewerId: req.user.userId,
         targetId,
@@ -390,6 +390,16 @@ export async function registerRoutes(app: Express): Promise<Server> {
       res.json(achievements);
     } catch (error) {
       res.status(500).json({ message: "Failed to get achievements", error: (error as Error).message });
+    }
+  });
+
+  app.get("/api/writing/user-samples", authenticateToken, async (req: any, res) => {
+    try {
+      const samples = await storage.getUserWritingSamples(req.user.userId);
+      res.json(samples);
+    } catch (error) {
+      console.error('Failed to get user writing samples:', error);
+      res.status(500).json({ message: "Failed to get writing samples", error: (error as Error).message });
     }
   });
 

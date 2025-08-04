@@ -39,6 +39,7 @@ export function WritingEditor() {
   const [submissions, setSubmissions] = useState<WritingSubmission[]>([]);
   const [currentTab, setCurrentTab] = useState("write");
   const { toast } = useToast();
+  const [loading, setLoading] = useState(false);
 
   const prompt = "Describe your ideal weekend and explain why these activities make you happy.";
 
@@ -56,7 +57,7 @@ export function WritingEditor() {
 
   const analyzeText = async () => {
     if (!text.trim()) return;
-    
+
     setIsAnalyzing(true);
     try {
       const response = await authenticatedRequest('POST', '/api/writing/analyze', {
@@ -108,9 +109,9 @@ export function WritingEditor() {
         content: text,
         prompt: prompt
       });
-      
+
       const result = await response.json();
-      
+
       // Create a new submission record
       const newSubmission: WritingSubmission = {
         id: Date.now().toString(),
@@ -121,15 +122,15 @@ export function WritingEditor() {
         submittedAt: new Date().toISOString(),
         status: 'completed'
       };
-      
+
       setSubmissions(prev => [newSubmission, ...prev]);
       setCurrentTab("reviews");
-      
+
       toast({
         title: "Analysis Complete",
         description: `Your writing scored ${result.feedback.score}% and has been saved to your reviews.`,
       });
-      
+
       setText("");
       setFeedback(null);
     } catch (error) {
@@ -138,6 +139,40 @@ export function WritingEditor() {
         description: (error as Error).message,
         variant: "destructive",
       });
+    }
+  };
+
+  useEffect(() => {
+    loadSubmissions();
+  }, []);
+
+  const loadSubmissions = async () => {
+    try {
+      setLoading(true);
+      const response = await authenticatedRequest('GET', '/api/writing/user-samples');
+      if (response.ok) {
+        const data = await response.json();
+        // Transform the data to match the expected format
+        const transformedSubmissions = data.map((sample: any) => ({
+          id: sample.id,
+          content: sample.content,
+          prompt: sample.prompt,
+          score: sample.grammarScore,
+          feedback: sample.aiFeedback,
+          submittedAt: sample.createdAt,
+          status: 'completed'
+        }));
+        setSubmissions(transformedSubmissions);
+      }
+    } catch (error) {
+      console.error('Failed to load submissions:', error);
+      toast({
+        title: "Error",
+        description: "Failed to load your writing history.",
+        variant: "destructive",
+      });
+    } finally {
+      setLoading(false);
     }
   };
 
@@ -162,14 +197,14 @@ export function WritingEditor() {
                 <h3 className="text-xl font-semibold text-slate-900">Smart Writing Practice</h3>
                 <Badge variant="secondary">Real-time AI</Badge>
               </div>
-              
+
               <div className="mb-4">
                 <div className="bg-slate-50 rounded-lg p-4 mb-4">
                   <h4 className="font-medium text-slate-900 mb-2">Writing Prompt:</h4>
                   <p className="text-slate-700">{prompt}</p>
                 </div>
               </div>
-              
+
               {/* Writing Interface */}
               <div className="relative">
                 <Textarea
@@ -178,7 +213,7 @@ export function WritingEditor() {
                   className="w-full h-40 resize-none"
                   placeholder="Start writing your response here..."
                 />
-                
+
                 {/* Real-time Analysis Indicator */}
                 {isAnalyzing && (
                   <div className="absolute right-2 top-2">
@@ -187,7 +222,7 @@ export function WritingEditor() {
                     </Badge>
                   </div>
                 )}
-                
+
                 {feedback && feedback.suggestions.length > 0 && (
                   <div className="absolute right-2 top-2">
                     <Badge variant="outline" className="bg-accent/10 text-accent">
@@ -196,7 +231,7 @@ export function WritingEditor() {
                   </div>
                 )}
               </div>
-              
+
               {/* Grammar Feedback Panel */}
               {feedback && feedback.suggestions && feedback.suggestions.length > 0 && (
                 <div className="mt-4 space-y-2">
@@ -235,7 +270,7 @@ export function WritingEditor() {
                   ))}
                 </div>
               )}
-              
+
               <div className="flex justify-between items-center mt-6">
                 <div className="flex items-center space-x-4">
                   <span className="text-sm text-slate-500">
@@ -291,12 +326,12 @@ export function WritingEditor() {
                         <h4 className="font-medium text-slate-900 mb-2">Prompt:</h4>
                         <p className="text-sm text-slate-600">{submission.prompt}</p>
                       </div>
-                      
+
                       <div className="bg-white border rounded-lg p-4">
                         <h4 className="font-medium text-slate-900 mb-2">Your Writing:</h4>
                         <p className="text-sm text-slate-700 whitespace-pre-wrap">{submission.content}</p>
                       </div>
-                      
+
                       {submission.feedback.suggestions.length > 0 && (
                         <div className="space-y-2">
                           <h4 className="font-medium text-slate-900">AI Feedback:</h4>
@@ -326,7 +361,7 @@ export function WritingEditor() {
                           ))}
                         </div>
                       )}
-                      
+
                       <div className="text-xs text-slate-500">
                         Analyzed on {new Date(submission.submittedAt).toLocaleDateString()} at {new Date(submission.submittedAt).toLocaleTimeString()}
                       </div>
