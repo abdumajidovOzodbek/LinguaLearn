@@ -40,6 +40,8 @@ export function WritingEditor() {
   const [currentTab, setCurrentTab] = useState("write");
   const { toast } = useToast();
   const [loading, setLoading] = useState(false);
+  const [showAllSuggestions, setShowAllSuggestions] = useState(false);
+  const [expandedReviews, setExpandedReviews] = useState<Set<string>>(new Set());
 
   const prompt = "Describe your ideal weekend and explain why these activities make you happy.";
 
@@ -235,8 +237,20 @@ export function WritingEditor() {
               {/* Grammar Feedback Panel */}
               {feedback && feedback.suggestions && feedback.suggestions.length > 0 && (
                 <div className="mt-4 space-y-2">
-                  <h4 className="font-medium text-slate-900 mb-2">AI Suggestions:</h4>
-                  {feedback.suggestions.map((suggestion, index) => (
+                  <div className="flex items-center justify-between mb-2">
+                    <h4 className="font-medium text-slate-900">AI Suggestions:</h4>
+                    {feedback.suggestions.length > 3 && (
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => setShowAllSuggestions(!showAllSuggestions)}
+                        className="text-xs"
+                      >
+                        {showAllSuggestions ? 'Show Less' : `Show More (${feedback.suggestions.length})`}
+                      </Button>
+                    )}
+                  </div>
+                  {(showAllSuggestions ? feedback.suggestions : feedback.suggestions.slice(0, 3)).map((suggestion, index) => (
                     <div key={index} className={`border rounded-lg p-3 ${
                       suggestion.type === 'grammar' 
                         ? 'bg-accent/5 border-accent/20' 
@@ -334,8 +348,28 @@ export function WritingEditor() {
 
                       {submission.feedback.suggestions.length > 0 && (
                         <div className="space-y-2">
-                          <h4 className="font-medium text-slate-900">AI Feedback:</h4>
-                          {submission.feedback.suggestions.map((suggestion, index) => (
+                          <div className="flex items-center justify-between">
+                            <h4 className="font-medium text-slate-900">AI Feedback:</h4>
+                            {submission.feedback.suggestions.length > 3 && (
+                              <Button
+                                variant="ghost"
+                                size="sm"
+                                onClick={() => {
+                                  const expandedReviews = expandedReviews || new Set();
+                                  if (expandedReviews.has(submission.id)) {
+                                    expandedReviews.delete(submission.id);
+                                  } else {
+                                    expandedReviews.add(submission.id);
+                                  }
+                                  setExpandedReviews(new Set(expandedReviews));
+                                }}
+                                className="text-xs"
+                              >
+                                {expandedReviews?.has(submission.id) ? 'Show Less' : `Show More (${submission.feedback.suggestions.length})`}
+                              </Button>
+                            )}
+                          </div>
+                          {(expandedReviews?.has(submission.id) ? submission.feedback.suggestions : submission.feedback.suggestions.slice(0, 3)).map((suggestion, index) => (
                             <div key={index} className={`border rounded-lg p-3 ${
                               suggestion.type === 'grammar' 
                                 ? 'bg-accent/5 border-accent/20' 
