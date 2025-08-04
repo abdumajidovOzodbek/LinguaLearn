@@ -73,6 +73,10 @@ class MongoStorage {
   private client: MongoClient;
   private db: Db | null = null;
 
+  get database() {
+    return this.db;
+  }
+
   constructor(uri: string) {
     this.client = new MongoClient(uri);
     this.connect();
@@ -574,6 +578,7 @@ English has 44 distinct sounds (phonemes) that combine to form words.
     // Get recent writing samples with user information
     const writingSamples = await this.db.collection('writingSamples')
       .aggregate([
+        { $sort: { createdAt: -1 } },
         { $limit: Math.floor(limit / 2) },
         {
           $lookup: {
@@ -589,6 +594,7 @@ English has 44 distinct sounds (phonemes) that combine to form words.
     // Get recent voice analyses with user information
     const voiceAnalyses = await this.db.collection('voiceAnalyses')
       .aggregate([
+        { $sort: { createdAt: -1 } },
         { $limit: Math.floor(limit / 2) },
         {
           $lookup: {
@@ -616,7 +622,7 @@ English has 44 distinct sounds (phonemes) that combine to form words.
         transcript: analysis.transcript,
         type: 'speaking',
         createdAt: analysis.createdAt,
-        username: sample.user?.username || 'Anonymous User'
+        username: analysis.user?.username || 'Anonymous User'
       }))
     ];
 

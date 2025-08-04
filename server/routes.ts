@@ -309,6 +309,52 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Debug endpoint to show all review data
+  app.get("/api/debug/all-reviews", authenticateToken, async (req, res) => {
+    try {
+      const writingSamples = await storage.database?.collection('writingSamples').find().toArray();
+      const voiceAnalyses = await storage.database?.collection('voiceAnalyses').find().toArray();
+      const peerReviews = await storage.database?.collection('peerReviews').find().toArray();
+      const users = await storage.database?.collection('users').find().toArray();
+
+      res.json({
+        writingSamples: writingSamples?.length || 0,
+        voiceAnalyses: voiceAnalyses?.length || 0,
+        peerReviews: peerReviews?.length || 0,
+        users: users?.length || 0,
+        data: {
+          writingSamples: writingSamples?.map(w => ({
+            id: w._id.toString(),
+            userId: w.userId,
+            content: w.content?.substring(0, 100) + '...',
+            createdAt: w.createdAt
+          })),
+          voiceAnalyses: voiceAnalyses?.map(v => ({
+            id: v._id.toString(),
+            userId: v.userId,
+            transcript: v.transcript?.substring(0, 100) + '...',
+            createdAt: v.createdAt
+          })),
+          peerReviews: peerReviews?.map(p => ({
+            id: p._id.toString(),
+            reviewerId: p.reviewerId,
+            targetId: p.targetId,
+            rating: p.rating,
+            createdAt: p.createdAt
+          })),
+          users: users?.map(u => ({
+            id: u._id.toString(),
+            username: u.username,
+            email: u.email,
+            createdAt: u.createdAt
+          }))
+        }
+      });
+    } catch (error) {
+      res.status(500).json({ message: "Failed to get debug data", error: (error as Error).message });
+    }
+  });
+
   app.post("/api/community/review", authenticateToken, async (req: any, res) => {
     try {
       const { targetId, targetType, rating, comments } = req.body;
