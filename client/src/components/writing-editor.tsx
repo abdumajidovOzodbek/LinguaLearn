@@ -405,31 +405,29 @@ export function WritingEditor() {
               </div>
 
               {/* Writing Interface */}
-              <div className="relative">
+              <div className="space-y-2">
                 <Textarea
                   value={text}
                   onChange={(e) => setText(e.target.value)}
                   className="w-full h-40 resize-none"
                   placeholder="Start writing your response here..."
                 />
-
-                {/* Word count indicator */}
-                {text.trim().length > 0 && (
-                  <div className="absolute right-2 top-2">
-                    <Badge variant="outline" className="bg-blue-50 text-blue-600">
-                      {text.trim().split(/\s+/).length} words
-                    </Badge>
-                  </div>
-                )}
+                
+                {/* Word count indicator below textarea */}
+                <div className="flex justify-between items-center text-sm text-slate-600">
+                  <span>
+                    {text.trim().length > 0 && (
+                      <>Words: {text.trim().split(/\s+/).filter(word => word.length > 0).length}</>
+                    )}
+                  </span>
+                  <span className="text-slate-500">
+                    Target: {promptsByLevel[getUserLevel() as keyof typeof promptsByLevel].wordCount}
+                  </span>
+                </div>
               </div>
 
               {/* Submit Button */}
-              <div className="mt-4 flex justify-between items-center">
-                <div className="text-sm text-slate-600">
-                  {text.trim().length > 0 && (
-                    <span>Current: {text.trim().split(/\s+/).length} words</span>
-                  )}
-                </div>
+              <div className="mt-4 flex justify-end">
                 <Button
                   onClick={submitForReview}
                   disabled={!text.trim() || isAnalyzing}
