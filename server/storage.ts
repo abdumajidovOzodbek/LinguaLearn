@@ -581,9 +581,26 @@ English has 44 distinct sounds (phonemes) that combine to form words.
         { $sort: { createdAt: -1 } },
         { $limit: Math.floor(limit / 2) },
         {
+          $addFields: {
+            userObjectId: {
+              $cond: {
+                if: { $type: "$userId" },
+                then: { 
+                  $cond: {
+                    if: { $eq: [{ $type: "$userId" }, "objectId"] },
+                    then: "$userId",
+                    else: { $toObjectId: "$userId" }
+                  }
+                },
+                else: null
+              }
+            }
+          }
+        },
+        {
           $lookup: {
             from: 'users',
-            localField: 'userId',
+            localField: 'userObjectId',
             foreignField: '_id',
             as: 'user'
           }
@@ -597,9 +614,26 @@ English has 44 distinct sounds (phonemes) that combine to form words.
         { $sort: { createdAt: -1 } },
         { $limit: Math.floor(limit / 2) },
         {
+          $addFields: {
+            userObjectId: {
+              $cond: {
+                if: { $type: "$userId" },
+                then: { 
+                  $cond: {
+                    if: { $eq: [{ $type: "$userId" }, "objectId"] },
+                    then: "$userId",
+                    else: { $toObjectId: "$userId" }
+                  }
+                },
+                else: null
+              }
+            }
+          }
+        },
+        {
           $lookup: {
             from: 'users',
-            localField: 'userId',
+            localField: 'userObjectId',
             foreignField: '_id',
             as: 'user'
           }
