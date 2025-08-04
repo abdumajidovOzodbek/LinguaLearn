@@ -355,21 +355,21 @@ export function WritingEditor() {
                                 variant="ghost"
                                 size="sm"
                                 onClick={() => {
-                                  const expandedReviews = expandedReviews || new Set();
-                                  if (expandedReviews.has(submission.id)) {
-                                    expandedReviews.delete(submission.id);
+                                  const currentExpanded = new Set(expandedReviews);
+                                  if (currentExpanded.has(submission.id)) {
+                                    currentExpanded.delete(submission.id);
                                   } else {
-                                    expandedReviews.add(submission.id);
+                                    currentExpanded.add(submission.id);
                                   }
-                                  setExpandedReviews(new Set(expandedReviews));
+                                  setExpandedReviews(currentExpanded);
                                 }}
                                 className="text-xs"
                               >
-                                {expandedReviews?.has(submission.id) ? 'Show Less' : `Show More (${submission.feedback.suggestions.length})`}
+                                {expandedReviews.has(submission.id) ? 'Show Less' : `Show More (${submission.feedback.suggestions.length})`}
                               </Button>
                             )}
                           </div>
-                          {(expandedReviews?.has(submission.id) ? submission.feedback.suggestions : submission.feedback.suggestions.slice(0, 3)).map((suggestion, index) => (
+                          {(expandedReviews.has(submission.id) ? submission.feedback.suggestions : submission.feedback.suggestions.slice(0, 3)).map((suggestion, index) => (
                             <div key={index} className={`border rounded-lg p-3 ${
                               suggestion.type === 'grammar' 
                                 ? 'bg-accent/5 border-accent/20' 
