@@ -7,7 +7,10 @@ import bcrypt from "bcrypt";
 import jwt from "jsonwebtoken";
 import multer from "multer";
 
-const JWT_SECRET = process.env.JWT_SECRET || "lingua-ai-secret";
+const JWT_SECRET = process.env.JWT_SECRET || (() => {
+  console.warn("Warning: Using default JWT secret in production is not secure!");
+  return "lingua-ai-secret-change-in-production";
+})();
 const upload = multer({ storage: multer.memoryStorage() });
 
 // Middleware to verify JWT token

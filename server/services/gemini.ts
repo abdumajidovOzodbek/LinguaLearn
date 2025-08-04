@@ -1,7 +1,7 @@
 import { GoogleGenAI } from "@google/genai";
 
 // Using Gemini 2.5 Flash for fast, high-quality AI responses
-const genai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY || "" });
+const genai = new GoogleGenAI({ apiKey: process.env.GOOGLE_GENERATIVE_AI_API_KEY || "" });
 
 export interface GrammarFeedback {
   score: number;

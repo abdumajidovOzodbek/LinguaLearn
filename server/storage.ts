@@ -78,7 +78,11 @@ class MongoStorage {
   }
 
   constructor(uri: string) {
-    this.client = new MongoClient(uri);
+    this.client = new MongoClient(uri, {
+      maxPoolSize: 10,
+      serverSelectionTimeoutMS: 5000,
+      socketTimeoutMS: 45000,
+    });
     this.connect();
   }
 
@@ -783,5 +787,5 @@ English has 44 distinct sounds (phonemes) that combine to form words.
   }
 }
 
-const MONGODB_URI = "mongodb+srv://ozod:1234ozod@cluster0.51dlocb.mongodb.net/?retryWrites=true&w=majority&appName=Cluster0";
+const MONGODB_URI = process.env.MONGODB_URI || "mongodb://localhost:27017/lingua-ai-dev";
 export const storage = new MongoStorage(MONGODB_URI);
