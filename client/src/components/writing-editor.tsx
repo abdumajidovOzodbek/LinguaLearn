@@ -114,18 +114,8 @@ export function WritingEditor() {
 
       const result = await response.json();
 
-      // Create a new submission record
-      const newSubmission: WritingSubmission = {
-        id: Date.now().toString(),
-        content: text,
-        prompt: prompt,
-        score: result.feedback.score,
-        feedback: result.feedback,
-        submittedAt: new Date().toISOString(),
-        status: 'completed'
-      };
-
-      setSubmissions(prev => [newSubmission, ...prev]);
+      // Reload submissions to get the latest data from server
+      await loadSubmissions();
       setCurrentTab("reviews");
 
       toast({
