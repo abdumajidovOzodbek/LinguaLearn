@@ -81,6 +81,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // User routes
   app.get("/api/user/profile", authenticateToken, async (req: any, res) => {
     try {
+      // Recalculate level first to ensure it's correct
+      await storage.recalculateUserLevel(req.user.userId);
+      
       const user = await storage.getUser(req.user.userId);
       if (!user) {
         return res.status(404).json({ message: "User not found" });
@@ -290,10 +293,11 @@ export async function registerRoutes(app: Express): Promise<Server> {
         storage.getUserPeerReviewCount(userId)
       ]);
 
-      // Get user for current XP
+      // Recalculate level first, then get user for current XP
+      await storage.recalculateUserLevel(userId);
       const user = await storage.getUser(userId);
       const currentXP = user?.totalPoints || 0;
-      const nextLevelXP = 5000; // Each level requires 5000 XP
+      const nextLevelXP = 1000; // Each level requires 1000 XP
 
       res.json({
         speakingLessons: speakingCount,
