@@ -10,7 +10,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { authService } from "@/lib/auth";
-import { authenticatedRequest } from "@/lib/queryClient";
+import { authenticatedRequest } from "@/lib/auth";
 import { Mic, PenTool, Bot, Users, Flame, Gem, Medal, Star, Heart, Home, BookOpen } from "lucide-react";
 
 interface UserStats {
@@ -270,7 +270,7 @@ export default function Dashboard() {
                     <h3 className="text-lg font-semibold text-slate-900 mb-4">Recent Achievements</h3>
 
                     <div className="space-y-3">
-                      {userStats?.achievements?.length > 0 ? (
+                      {userStats?.achievements && userStats.achievements.length > 0 ? (
                         userStats.achievements.slice(0, 3).map((achievement, index) => (
                           <div key={achievement.id} className="flex items-center space-x-3">
                             <div className="w-10 h-10 bg-accent/10 rounded-lg flex items-center justify-center">
@@ -314,7 +314,7 @@ export default function Dashboard() {
                             </div>
                             <div>
                               <p className="text-sm font-medium text-slate-900">Community Helper</p>
-                              <p className="text-xs text-slate-500">{userStats?.peerReviews || 0} peer reviews</p>
+                              <p className="text-xs text-slate-500">{(userStats?.peerReviews || 0)} peer reviews</p>
                             </div>
                           </div>
                         </>
