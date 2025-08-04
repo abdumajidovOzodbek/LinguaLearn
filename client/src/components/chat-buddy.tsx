@@ -91,6 +91,7 @@ export function ChatBuddy() {
   const [isInVoiceCall, setIsInVoiceCall] = useState(false);
   const [isSpeaking, setIsSpeaking] = useState(false);
   const [voiceCallActive, setVoiceCallActive] = useState(false);
+  const [manualListening, setManualListening] = useState(false);
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const { toast } = useToast();
@@ -161,15 +162,7 @@ export function ChatBuddy() {
       recognition.onend = () => {
         console.log('Speech recognition ended');
         setIsListening(false);
-        // If in voice call mode and not manually stopped, restart listening immediately
-        if (isInVoiceCall && !isSpeaking) {
-          setTimeout(() => {
-            if (isInVoiceCall && !isListening && !isSpeaking) {
-              console.log('Restarting speech recognition after end...');
-              startContinuousListening();
-            }
-          }, 500);
-        }
+        setManualListening(false);
       };
 
       setRecognition(recognition);
@@ -308,13 +301,13 @@ export function ChatBuddy() {
       // Add voice call start message
       const callStartMessage: Message = {
         sender: 'ai',
-        content: "🎙️ Voice call started! I can hear you now. Speak naturally and I'll respond with voice.",
+        content: "🎙️ Voice call started! Click the microphone button when you're ready to speak.",
         timestamp: new Date()
       };
       setMessages(prev => [...prev, callStartMessage]);
 
       // AI greets user immediately when call starts
-      const greetingMessage = "Hello! I'm your AI English tutor. I'm ready to have a voice conversation with you. What would you like to talk about today?";
+      const greetingMessage = "Hello! I'm your AI English tutor. I'm ready to have a voice conversation with you. Click the microphone button when you want to speak!";
       
       const aiGreeting: Message = {
         sender: 'ai',
@@ -328,7 +321,7 @@ export function ChatBuddy() {
 
       toast({
         title: "Voice Call Started",
-        description: "AI is greeting you - speak when ready",
+        description: "Click the microphone when ready to speak",
       });
       
     } catch (error) {
@@ -368,15 +361,15 @@ export function ChatBuddy() {
     });
   };
 
-  const startContinuousListening = () => {
+  const startManualListening = () => {
     if (recognition && isInVoiceCall && !isListening && !isSpeaking) {
       try {
-        console.log('Starting continuous listening...');
+        console.log('Starting manual listening...');
+        setManualListening(true);
         recognition.start();
       } catch (error: unknown) {
         console.warn('Speech recognition could not start:', error);
         
-        // If recognition fails, try again after a short delay
         if ((error as Error).toString().includes('already started')) {
           console.log('Recognition already started, waiting...');
           return;
@@ -387,14 +380,15 @@ export function ChatBuddy() {
           description: "Please allow microphone access to use voice features.",
           variant: "destructive",
         });
-        
-        // Try again after a delay
-        setTimeout(() => {
-          if (isInVoiceCall && !isListening) {
-            startContinuousListening();
-          }
-        }, 2000);
       }
+    }
+  };
+
+  const stopManualListening = () => {
+    if (recognition && isListening) {
+      console.log('Stopping manual listening...');
+      setManualListening(false);
+      recognition.stop();
     }
   };
 
@@ -403,11 +397,8 @@ export function ChatBuddy() {
 
     console.log('Voice message received:', transcript);
     
-    // Temporarily stop listening while processing
-    if (recognition && isListening) {
-      console.log('Stopping recognition to process message...');
-      recognition.stop();
-    }
+    // Stop listening while processing
+    stopManualListening();
 
     const userMessage: Message = {
       sender: 'user',
@@ -452,13 +443,6 @@ export function ChatBuddy() {
         description: "Couldn't process your voice message. Please try again.",
         variant: "destructive",
       });
-      
-      // Try to restart listening even after error
-      setTimeout(() => {
-        if (isInVoiceCall) {
-          startContinuousListening();
-        }
-      }, 1000);
     } finally {
       setIsLoading(false);
     }
@@ -483,37 +467,18 @@ export function ChatBuddy() {
       };
       
       utterance.onend = () => {
-        console.log('Speech ended, preparing to listen again');
+        console.log('AI speech ended');
         setIsSpeaking(false);
-        // Auto-start listening again if in voice call mode
-        setTimeout(() => {
-          if (isInVoiceCall && !isListening) {
-            console.log('Restarting listening after AI speech...');
-            startContinuousListening();
-          }
-        }, 500);
       };
       
       utterance.onerror = (event) => {
         console.error('Speech synthesis error:', event);
         setIsSpeaking(false);
-        // Still try to continue listening
-        setTimeout(() => {
-          if (isInVoiceCall) {
-            startContinuousListening();
-          }
-        }, 1000);
       };
       
       speechSynthesis.speak(utterance);
     } else {
       console.warn('Speech synthesis not available');
-      // If speech synthesis is not available, just continue listening
-      setTimeout(() => {
-        if (isInVoiceCall) {
-          startContinuousListening();
-        }
-      }, 1000);
     }
   };
 
@@ -670,17 +635,38 @@ export function ChatBuddy() {
               <p className="text-xs text-slate-600">
                 {isListening ? "Speak naturally, I'm listening" : 
                  isSpeaking ? "AI is responding with voice" : 
-                 "Say something to continue the conversation"}
+                 "Click the microphone when you're ready to speak"}
               </p>
-              <Button
-                onClick={endVoiceCall}
-                variant="destructive"
-                size="sm"
-                className="mx-auto"
-              >
-                <PhoneOff className="w-4 h-4 mr-2" />
-                End Voice Call
-              </Button>
+              <div className="flex items-center justify-center space-x-3">
+                <Button
+                  onClick={manualListening ? stopManualListening : startManualListening}
+                  variant={manualListening ? "destructive" : "default"}
+                  size="sm"
+                  disabled={isLoading || isSpeaking}
+                  className={manualListening ? "animate-pulse" : ""}
+                >
+                  {manualListening ? (
+                    <>
+                      <MicOff className="w-4 h-4 mr-2" />
+                      Stop Speaking
+                    </>
+                  ) : (
+                    <>
+                      <Mic className="w-4 h-4 mr-2" />
+                      Click to Speak
+                    </>
+                  )}
+                </Button>
+                <Button
+                  onClick={endVoiceCall}
+                  variant="outline"
+                  size="sm"
+                  className="mx-auto"
+                >
+                  <PhoneOff className="w-4 h-4 mr-2" />
+                  End Call
+                </Button>
+              </div>
             </div>
           ) : (
             <>
