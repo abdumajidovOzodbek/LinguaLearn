@@ -73,6 +73,11 @@ class AuthService {
     return !!this.token && !!this.user;
   }
 
+  updateUser(user: User) {
+    this.user = user;
+    localStorage.setItem('lingua_user', JSON.stringify(user));
+  }
+
   getAuthHeaders(): Record<string, string> {
     if (!this.token) return {};
     return {

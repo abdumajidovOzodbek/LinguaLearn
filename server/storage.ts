@@ -772,7 +772,7 @@ English has 44 distinct sounds (phonemes) that combine to form words.
     if (!user) return;
 
     const newTotalPoints = user.totalPoints + points;
-    const newLevel = Math.floor(newTotalPoints / 1000) + 1; // Level up every 1000 XP
+    const newLevel = Math.floor(newTotalPoints / 5000) + 1; // Level up every 5000 XP
 
     console.log(`Updating user ${userId}: ${user.totalPoints} + ${points} = ${newTotalPoints} XP, Level: ${user.level} -> ${newLevel}`);
 
@@ -795,7 +795,7 @@ English has 44 distinct sounds (phonemes) that combine to form words.
     const user = await this.getUser(userId);
     if (!user) return;
 
-    const correctLevel = Math.floor(user.totalPoints / 1000) + 1;
+    const correctLevel = Math.floor(user.totalPoints / 5000) + 1;
     
     if (user.level !== correctLevel) {
       console.log(`Fixing level for user ${userId}: ${user.level} -> ${correctLevel} (${user.totalPoints} XP)`);

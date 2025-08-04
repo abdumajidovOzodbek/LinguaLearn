@@ -297,7 +297,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       await storage.recalculateUserLevel(userId);
       const user = await storage.getUser(userId);
       const currentXP = user?.totalPoints || 0;
-      const nextLevelXP = 1000; // Each level requires 1000 XP
+      const nextLevelXP = 5000; // Each level requires 5000 XP
 
       res.json({
         speakingLessons: speakingCount,

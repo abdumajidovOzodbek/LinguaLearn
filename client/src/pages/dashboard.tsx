@@ -31,14 +31,30 @@ interface UserStats {
 }
 
 export default function Dashboard() {
-  const user = authService.getUser();
+  const [user, setUser] = useState(authService.getUser());
   const [activeTab, setActiveTab] = useState("dashboard");
   const [userStats, setUserStats] = useState<UserStats | null>(null);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     fetchUserStats();
+    // Also refresh user profile to get updated level
+    refreshUserProfile();
   }, []);
+
+  const refreshUserProfile = async () => {
+    try {
+      const response = await authenticatedRequest('GET', '/api/user/profile');
+      if (response.ok) {
+        const updatedUser = await response.json();
+        // Update the user in localStorage and state
+        authService.updateUser(updatedUser);
+        setUser(updatedUser);
+      }
+    } catch (error) {
+      console.error('Failed to refresh user profile:', error);
+    }
+  };
 
   const fetchUserStats = async () => {
     if (!user) return;
@@ -65,7 +81,7 @@ export default function Dashboard() {
         chatSessions: 0,
         peerReviews: 0,
         currentXP: user?.totalPoints || 0,
-        nextLevelXP: 1000,
+        nextLevelXP: 5000,
         achievements: []
       });
     } finally {
@@ -93,7 +109,7 @@ export default function Dashboard() {
                 <p className="text-indigo-100 mb-4">Ready for today's English adventure?</p>
                 <div className="flex items-center space-x-6">
                   <div className="text-center">
-                    <div className="text-2xl font-bold">Level {Math.floor((user.totalPoints || 0) / 1000) + 1}</div>
+                    <div className="text-2xl font-bold">Level {Math.floor((user.totalPoints || 0) / 5000) + 1}</div>
                     <div className="text-sm text-indigo-200">Current Level</div>
                   </div>
                   <div className="text-center">
@@ -120,13 +136,13 @@ export default function Dashboard() {
                           strokeWidth="8" 
                           fill="none" 
                           strokeDasharray="251.2" 
-                          strokeDashoffset={251.2 * (1 - (userStats.currentXP % 1000) / 1000)} 
+                          strokeDashoffset={251.2 * (1 - (userStats.currentXP % 5000) / 5000)} 
                           strokeLinecap="round"
                         ></circle>
                       </svg>
                       <div className="absolute inset-0 flex items-center justify-center">
                         <span className="text-lg font-bold">
-                          {Math.round(((userStats.currentXP % 1000) / 1000) * 100)}%
+                          {Math.round(((userStats.currentXP % 5000) / 5000) * 100)}%
                         </span>
                       </div>
                     </>
