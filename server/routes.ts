@@ -255,6 +255,48 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Dashboard routes
+  app.get("/api/dashboard/stats", authenticateToken, async (req: any, res) => {
+    try {
+      const userId = req.user.userId;
+      
+      // Get user stats counts
+      const [speakingCount, writingCount, chatCount, reviewCount] = await Promise.all([
+        storage.getUserVoiceAnalysisCount(userId),
+        storage.getUserWritingSampleCount(userId),
+        storage.getUserChatSessionCount(userId),
+        storage.getUserPeerReviewCount(userId)
+      ]);
+
+      // Get user for current XP
+      const user = await storage.getUser(userId);
+      const currentXP = user?.totalPoints || 0;
+      const nextLevelXP = 5000; // Each level requires 5000 XP
+
+      res.json({
+        speakingLessons: speakingCount,
+        writingSamples: writingCount,
+        chatSessions: chatCount,
+        peerReviews: reviewCount,
+        currentXP,
+        nextLevelXP
+      });
+    } catch (error) {
+      console.error('Failed to get dashboard stats:', error);
+      res.status(500).json({ message: "Failed to get dashboard stats", error: (error as Error).message });
+    }
+  });
+
+  app.get("/api/dashboard/achievements", authenticateToken, async (req: any, res) => {
+    try {
+      const achievements = await storage.getUserAchievements(req.user.userId);
+      res.json(achievements);
+    } catch (error) {
+      console.error('Failed to get achievements:', error);
+      res.status(500).json({ message: "Failed to get achievements", error: (error as Error).message });
+    }
+  });
+
   // Community/Peer review routes
   app.get("/api/community/pending-reviews", authenticateToken, async (req, res) => {
     try {

@@ -55,3 +55,24 @@ export const queryClient = new QueryClient({
     },
   },
 });
+
+// Authenticated request helper function for dashboard
+export const authenticatedRequest = async (method: string, url: string, data?: any): Promise<Response> => {
+  const options: RequestInit = {
+    method,
+    credentials: "include",
+    headers: data ? { "Content-Type": "application/json" } : {},
+  };
+
+  if (data && method !== 'GET') {
+    options.body = JSON.stringify(data);
+  }
+
+  const response = await fetch(url, options);
+  
+  if (!response.ok) {
+    throw new Error(`HTTP error! status: ${response.status}`);
+  }
+  
+  return response;
+};

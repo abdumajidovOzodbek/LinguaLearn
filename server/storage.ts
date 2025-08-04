@@ -424,6 +424,10 @@ English has 44 distinct sounds (phonemes) that combine to form words.
     };
 
     await this.db.collection('writingSamples').insertOne(sample);
+    
+    // Award XP points for writing completion
+    await this.updateUserPoints(data.userId, 25);
+
     return {
       id: sample._id.toString(),
       userId: sample.userId,
@@ -468,6 +472,10 @@ English has 44 distinct sounds (phonemes) that combine to form words.
     };
 
     await this.db.collection('voiceAnalyses').insertOne(analysis);
+    
+    // Award XP points for speaking completion
+    await this.updateUserPoints(data.userId, 30);
+
     return {
       id: analysis._id.toString(),
       userId: analysis.userId,
@@ -510,6 +518,10 @@ English has 44 distinct sounds (phonemes) that combine to form words.
     };
 
     await this.db.collection('chatSessions').insertOne(session);
+    
+    // Award XP points for chat interaction (smaller amount)
+    await this.updateUserPoints(data.userId, 10);
+
     return {
       id: session._id.toString(),
       userId: session.userId,
@@ -632,28 +644,114 @@ English has 44 distinct sounds (phonemes) that combine to form words.
   async getUserAchievements(userId: string): Promise<any[]> {
     if (!this.db) throw new Error('Database not connected');
 
-    const progress = await this.getUserProgress(userId);
+    const [writingCount, speakingCount, chatCount, reviewCount] = await Promise.all([
+      this.getUserWritingSampleCount(userId),
+      this.getUserVoiceAnalysisCount(userId),
+      this.getUserChatSessionCount(userId),
+      this.getUserPeerReviewCount(userId)
+    ]);
+
     const achievements = [];
 
-    if (progress.writingPractices > 0) {
+    if (writingCount >= 1) {
       achievements.push({
         id: 'first-writing',
+        type: 'writing',
         title: 'First Steps',
         description: 'Completed your first writing practice',
-        earnedAt: new Date()
+        icon: 'star',
+        earnedAt: new Date().toISOString()
       });
     }
 
-    if (progress.speakingPractices > 0) {
+    if (speakingCount >= 1) {
       achievements.push({
         id: 'first-speaking',
+        type: 'speaking',
         title: 'Breaking the Ice',
         description: 'Completed your first speaking practice',
-        earnedAt: new Date()
+        icon: 'medal',
+        earnedAt: new Date().toISOString()
+      });
+    }
+
+    if (writingCount >= 5) {
+      achievements.push({
+        id: 'grammar-master',
+        type: 'writing',
+        title: 'Grammar Master',
+        description: 'Completed 5 writing exercises',
+        icon: 'star',
+        earnedAt: new Date().toISOString()
+      });
+    }
+
+    if (speakingCount >= 7) {
+      achievements.push({
+        id: 'speaking-streak',
+        type: 'speaking',
+        title: 'Speaking Streak',
+        description: '7 days of speaking practice',
+        icon: 'flame',
+        earnedAt: new Date().toISOString()
+      });
+    }
+
+    if (reviewCount >= 10) {
+      achievements.push({
+        id: 'community-helper',
+        type: 'community',
+        title: 'Community Helper',
+        description: 'Helped 10 peers with reviews',
+        icon: 'heart',
+        earnedAt: new Date().toISOString()
       });
     }
 
     return achievements;
+  }
+
+  // Count methods for dashboard stats
+  async getUserVoiceAnalysisCount(userId: string): Promise<number> {
+    if (!this.db) throw new Error('Database not connected');
+    return await this.db.collection('voiceAnalyses').countDocuments({ userId });
+  }
+
+  async getUserWritingSampleCount(userId: string): Promise<number> {
+    if (!this.db) throw new Error('Database not connected');
+    return await this.db.collection('writingSamples').countDocuments({ userId });
+  }
+
+  async getUserChatSessionCount(userId: string): Promise<number> {
+    if (!this.db) throw new Error('Database not connected');
+    return await this.db.collection('chatSessions').countDocuments({ userId });
+  }
+
+  async getUserPeerReviewCount(userId: string): Promise<number> {
+    if (!this.db) throw new Error('Database not connected');
+    return await this.db.collection('peerReviews').countDocuments({ reviewerId: userId });
+  }
+
+  // XP and leveling methods
+  async updateUserPoints(userId: string, points: number): Promise<void> {
+    if (!this.db) throw new Error('Database not connected');
+
+    const user = await this.getUser(userId);
+    if (!user) return;
+
+    const newTotalPoints = user.totalPoints + points;
+    const newLevel = Math.floor(newTotalPoints / 5000) + 1; // Level up every 5000 XP
+
+    await this.db.collection('users').updateOne(
+      { _id: new ObjectId(userId) },
+      { 
+        $set: { 
+          totalPoints: newTotalPoints,
+          level: newLevel,
+          updatedAt: new Date()
+        }
+      }
+    );
   }
 }
 

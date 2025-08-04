@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { Navigation } from "@/components/navigation";
 import { SpeakingPractice } from "@/components/speaking-practice";
 import { VocabularyPractice } from "@/components/vocabulary-practice";
@@ -10,11 +10,68 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { authService } from "@/lib/auth";
+import { authenticatedRequest } from "@/lib/queryClient";
 import { Mic, PenTool, Bot, Users, Flame, Gem, Medal, Star, Heart, Home, BookOpen } from "lucide-react";
+
+interface UserStats {
+  speakingLessons: number;
+  writingSamples: number;
+  chatSessions: number;
+  peerReviews: number;
+  currentXP: number;
+  nextLevelXP: number;
+  achievements: Array<{
+    id: string;
+    type: string;
+    title: string;
+    description: string;
+    icon: string;
+    earnedAt: string;
+  }>;
+}
 
 export default function Dashboard() {
   const user = authService.getUser();
   const [activeTab, setActiveTab] = useState("dashboard");
+  const [userStats, setUserStats] = useState<UserStats | null>(null);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    fetchUserStats();
+  }, []);
+
+  const fetchUserStats = async () => {
+    if (!user) return;
+    
+    try {
+      const [statsResponse, achievementsResponse] = await Promise.all([
+        authenticatedRequest('GET', '/api/dashboard/stats'),
+        authenticatedRequest('GET', '/api/dashboard/achievements')
+      ]);
+      
+      const stats = await statsResponse.json();
+      const achievements = await achievementsResponse.json();
+      
+      setUserStats({
+        ...stats,
+        achievements: achievements || []
+      });
+    } catch (error) {
+      console.error('Failed to fetch user stats:', error);
+      // Set default values if fetch fails
+      setUserStats({
+        speakingLessons: 0,
+        writingSamples: 0,
+        chatSessions: 0,
+        peerReviews: 0,
+        currentXP: user?.totalPoints || 0,
+        nextLevelXP: 5000,
+        achievements: []
+      });
+    } finally {
+      setLoading(false);
+    }
+  };
 
   if (!user) {
     return null;
@@ -40,34 +97,61 @@ export default function Dashboard() {
                     <div className="text-sm text-indigo-200">Current Level</div>
                   </div>
                   <div className="text-center">
-                    <div className="text-2xl font-bold">{user.streak}/7</div>
+                    <div className="text-2xl font-bold">{user.streak}/{user.weeklyGoal}</div>
                     <div className="text-sm text-indigo-200">Weekly Goal</div>
                   </div>
                   <div className="text-center">
-                    <div className="text-2xl font-bold">{user.totalPoints.toLocaleString()}</div>
+                    <div className="text-2xl font-bold">{userStats?.currentXP?.toLocaleString() || user.totalPoints.toLocaleString()}</div>
                     <div className="text-sm text-indigo-200">Total Points</div>
                   </div>
                 </div>
               </div>
               <div className="mt-6 md:mt-0">
                 <div className="relative w-24 h-24">
-                  <svg className="w-24 h-24 transform -rotate-90" viewBox="0 0 100 100">
-                    <circle cx="50" cy="50" r="40" stroke="rgba(255,255,255,0.2)" strokeWidth="8" fill="none"></circle>
-                    <circle 
-                      cx="50" 
-                      cy="50" 
-                      r="40" 
-                      stroke="white" 
-                      strokeWidth="8" 
-                      fill="none" 
-                      strokeDasharray="251.2" 
-                      strokeDashoffset={251.2 * (1 - 0.7)} 
-                      strokeLinecap="round"
-                    ></circle>
-                  </svg>
-                  <div className="absolute inset-0 flex items-center justify-center">
-                    <span className="text-lg font-bold">70%</span>
-                  </div>
+                  {userStats && (
+                    <>
+                      <svg className="w-24 h-24 transform -rotate-90" viewBox="0 0 100 100">
+                        <circle cx="50" cy="50" r="40" stroke="rgba(255,255,255,0.2)" strokeWidth="8" fill="none"></circle>
+                        <circle 
+                          cx="50" 
+                          cy="50" 
+                          r="40" 
+                          stroke="white" 
+                          strokeWidth="8" 
+                          fill="none" 
+                          strokeDasharray="251.2" 
+                          strokeDashoffset={251.2 * (1 - (userStats.currentXP % userStats.nextLevelXP) / userStats.nextLevelXP)} 
+                          strokeLinecap="round"
+                        ></circle>
+                      </svg>
+                      <div className="absolute inset-0 flex items-center justify-center">
+                        <span className="text-lg font-bold">
+                          {Math.round(((userStats.currentXP % userStats.nextLevelXP) / userStats.nextLevelXP) * 100)}%
+                        </span>
+                      </div>
+                    </>
+                  )}
+                  {!userStats && (
+                    <>
+                      <svg className="w-24 h-24 transform -rotate-90" viewBox="0 0 100 100">
+                        <circle cx="50" cy="50" r="40" stroke="rgba(255,255,255,0.2)" strokeWidth="8" fill="none"></circle>
+                        <circle 
+                          cx="50" 
+                          cy="50" 
+                          r="40" 
+                          stroke="white" 
+                          strokeWidth="8" 
+                          fill="none" 
+                          strokeDasharray="251.2" 
+                          strokeDashoffset={251.2 * (1 - 0.7)} 
+                          strokeLinecap="round"
+                        ></circle>
+                      </svg>
+                      <div className="absolute inset-0 flex items-center justify-center">
+                        <span className="text-lg font-bold">70%</span>
+                      </div>
+                    </>
+                  )}
                 </div>
               </div>
             </div>
@@ -87,7 +171,7 @@ export default function Dashboard() {
               <h3 className="font-semibold text-slate-900 mb-2">Speaking Practice</h3>
               <p className="text-sm text-slate-600 mb-4">AI-powered pronunciation feedback</p>
               <div className="flex items-center justify-between">
-                <span className="text-xs text-slate-500">12 lessons completed</span>
+                <span className="text-xs text-slate-500">{userStats?.speakingLessons || 0} lessons completed</span>
                 <Button size="sm" onClick={(e) => { e.stopPropagation(); setActiveTab("speaking"); }}>Start Practice</Button>
               </div>
             </CardContent>
@@ -104,7 +188,7 @@ export default function Dashboard() {
               <h3 className="font-semibold text-slate-900 mb-2">Smart Writing</h3>
               <p className="text-sm text-slate-600 mb-4">Real-time grammar correction</p>
               <div className="flex items-center justify-between">
-                <span className="text-xs text-slate-500">8 essays reviewed</span>
+                <span className="text-xs text-slate-500">{userStats?.writingSamples || 0} essays reviewed</span>
                 <Button size="sm" onClick={(e) => { e.stopPropagation(); setActiveTab("writing"); }}>Write Now</Button>
               </div>
             </CardContent>
@@ -121,7 +205,7 @@ export default function Dashboard() {
               <h3 className="font-semibold text-slate-900 mb-2">Chat Buddy</h3>
               <p className="text-sm text-slate-600 mb-4">Conversation with AI tutor</p>
               <div className="flex items-center justify-between">
-                <span className="text-xs text-slate-500">24 conversations</span>
+                <span className="text-xs text-slate-500">{userStats?.chatSessions || 0} conversations</span>
                 <Button size="sm" onClick={(e) => { e.stopPropagation(); setActiveTab("chat"); }}>Chat Now</Button>
               </div>
             </CardContent>
@@ -138,7 +222,7 @@ export default function Dashboard() {
               <h3 className="font-semibold text-slate-900 mb-2">Peer Review</h3>
               <p className="text-sm text-slate-600 mb-4">Learn from community</p>
               <div className="flex items-center justify-between">
-                <span className="text-xs text-slate-500">3 pending reviews</span>
+                <span className="text-xs text-slate-500">{userStats?.peerReviews || 0} reviews given</span>
                 <Button size="sm" onClick={(e) => { e.stopPropagation(); setActiveTab("community"); }}>Join Now</Button>
               </div>
             </CardContent>
@@ -186,44 +270,76 @@ export default function Dashboard() {
                     <h3 className="text-lg font-semibold text-slate-900 mb-4">Recent Achievements</h3>
 
                     <div className="space-y-3">
-                      <div className="flex items-center space-x-3">
-                        <div className="w-10 h-10 bg-accent/10 rounded-lg flex items-center justify-center">
-                          <Medal className="text-accent w-5 h-5" />
-                        </div>
-                        <div>
-                          <p className="text-sm font-medium text-slate-900">Speaking Streak</p>
-                          <p className="text-xs text-slate-500">7 days in a row</p>
-                        </div>
-                      </div>
+                      {userStats?.achievements?.length > 0 ? (
+                        userStats.achievements.slice(0, 3).map((achievement, index) => (
+                          <div key={achievement.id} className="flex items-center space-x-3">
+                            <div className="w-10 h-10 bg-accent/10 rounded-lg flex items-center justify-center">
+                              {achievement.icon === 'medal' && <Medal className="text-accent w-5 h-5" />}
+                              {achievement.icon === 'star' && <Star className="text-secondary w-5 h-5" />}
+                              {achievement.icon === 'heart' && <Heart className="text-purple-600 w-5 h-5" />}
+                              {achievement.icon === 'flame' && <Flame className="text-red-500 w-5 h-5" />}
+                              {!['medal', 'star', 'heart', 'flame'].includes(achievement.icon) && <Medal className="text-accent w-5 h-5" />}
+                            </div>
+                            <div>
+                              <p className="text-sm font-medium text-slate-900">{achievement.title}</p>
+                              <p className="text-xs text-slate-500">{achievement.description}</p>
+                            </div>
+                          </div>
+                        ))
+                      ) : (
+                        <>
+                          <div className="flex items-center space-x-3">
+                            <div className="w-10 h-10 bg-accent/10 rounded-lg flex items-center justify-center">
+                              <Medal className="text-accent w-5 h-5" />
+                            </div>
+                            <div>
+                              <p className="text-sm font-medium text-slate-900">Speaking Streak</p>
+                              <p className="text-xs text-slate-500">{user.streak} days in a row</p>
+                            </div>
+                          </div>
 
-                      <div className="flex items-center space-x-3">
-                        <div className="w-10 h-10 bg-secondary/10 rounded-lg flex items-center justify-center">
-                          <Star className="text-secondary w-5 h-5" />
-                        </div>
-                        <div>
-                          <p className="text-sm font-medium text-slate-900">Grammar Master</p>
-                          <p className="text-xs text-slate-500">100% accuracy</p>
-                        </div>
-                      </div>
+                          <div className="flex items-center space-x-3">
+                            <div className="w-10 h-10 bg-secondary/10 rounded-lg flex items-center justify-center">
+                              <Star className="text-secondary w-5 h-5" />
+                            </div>
+                            <div>
+                              <p className="text-sm font-medium text-slate-900">Grammar Master</p>
+                              <p className="text-xs text-slate-500">Keep practicing!</p>
+                            </div>
+                          </div>
 
-                      <div className="flex items-center space-x-3">
-                        <div className="w-10 h-10 bg-purple-100 rounded-lg flex items-center justify-center">
-                          <Heart className="text-purple-600 w-5 h-5" />
-                        </div>
-                        <div>
-                          <p className="text-sm font-medium text-slate-900">Community Helper</p>
-                          <p className="text-xs text-slate-500">10 peer reviews</p>
-                        </div>
-                      </div>
+                          <div className="flex items-center space-x-3">
+                            <div className="w-10 h-10 bg-purple-100 rounded-lg flex items-center justify-center">
+                              <Heart className="text-purple-600 w-5 h-5" />
+                            </div>
+                            <div>
+                              <p className="text-sm font-medium text-slate-900">Community Helper</p>
+                              <p className="text-xs text-slate-500">{userStats?.peerReviews || 0} peer reviews</p>
+                            </div>
+                          </div>
+                        </>
+                      )}
                     </div>
 
                     <div className="mt-4 pt-4 border-t border-slate-200">
                       <div className="flex items-center justify-between text-sm">
                         <span className="text-slate-600">Next Level Progress</span>
-                        <span className="font-medium text-slate-900">2,847 / 5,000 XP</span>
+                        <span className="font-medium text-slate-900">
+                          {userStats ? 
+                            `${(userStats.currentXP % userStats.nextLevelXP).toLocaleString()} / ${userStats.nextLevelXP.toLocaleString()} XP` :
+                            `${user.totalPoints.toLocaleString()} / 5,000 XP`
+                          }
+                        </span>
                       </div>
                       <div className="w-full bg-slate-200 rounded-full h-2 mt-2">
-                        <div className="bg-gradient-to-r from-primary to-secondary h-2 rounded-full" style={{width: "57%"}}></div>
+                        <div 
+                          className="bg-gradient-to-r from-primary to-secondary h-2 rounded-full" 
+                          style={{
+                            width: userStats ? 
+                              `${Math.round(((userStats.currentXP % userStats.nextLevelXP) / userStats.nextLevelXP) * 100)}%` : 
+                              "57%"
+                          }}
+                        ></div>
                       </div>
                     </div>
                   </CardContent>
