@@ -238,6 +238,16 @@ export function WritingEditor() {
   });
 
   const getNewPrompt = async () => {
+    // Don't allow changing prompt if timer is running
+    if (isTimerActive) {
+      toast({
+        title: "Timer Running",
+        description: "You cannot change the topic while the timer is active. Please complete your current writing task.",
+        variant: "destructive",
+      });
+      return;
+    }
+    
     const userLevel = getUserLevel();
     const levelPrompts = promptsByLevel[userLevel as keyof typeof promptsByLevel].prompts;
     let newPrompt;
@@ -246,11 +256,6 @@ export function WritingEditor() {
     } while (newPrompt === currentPrompt && levelPrompts.length > 1);
     setCurrentPrompt(newPrompt);
     localStorage.setItem(TOPIC_STORAGE_KEY, JSON.stringify(newPrompt));
-    // Reset timer when getting new prompt
-    setTimeRemaining(null);
-    setIsTimerActive(false);
-    setTimerStarted(false);
-    await stopTimerOnBackend(); // Clear timer from backend
   };
 
   const startTimerAutomatically = async () => {
@@ -432,7 +437,6 @@ export function WritingEditor() {
     }
 
     setIsAnalyzing(true);
-    setIsTimerActive(false); // Stop timer when submitting
 
     try {
       const response = await authenticatedRequest('POST', '/api/writing/submit', {
@@ -455,7 +459,7 @@ export function WritingEditor() {
       setText("");
       setFeedback(null);
       localStorage.removeItem(TEXT_STORAGE_KEY);
-      // Reset timer after successful submission
+      // Only reset timer after successful submission
       setTimeRemaining(null);
       setIsTimerActive(false);
       setTimerStarted(false);
@@ -541,6 +545,7 @@ export function WritingEditor() {
                       size="sm"
                       onClick={getNewPrompt}
                       className="text-xs text-indigo-600 hover:text-indigo-800"
+                      disabled={isTimerActive}
                     >
                       New Topic
                     </Button>
@@ -556,16 +561,19 @@ export function WritingEditor() {
                       {/* Timer Display Only */}
                       <div className="flex items-center space-x-2">
                         {timeRemaining !== null ? (
-                          <span className={`text-sm font-mono px-2 py-1 rounded ${
-                            timeRemaining <= 300 ? 'bg-red-100 text-red-700' : 
-                            timeRemaining <= 600 ? 'bg-yellow-100 text-yellow-700' : 
-                            'bg-green-100 text-green-700'
-                          }`}>
-                            {formatTime(timeRemaining)}
-                          </span>
+                          <div className="flex items-center space-x-2">
+                            <span className={`text-sm font-mono px-2 py-1 rounded ${
+                              timeRemaining <= 300 ? 'bg-red-100 text-red-700' : 
+                              timeRemaining <= 600 ? 'bg-yellow-100 text-yellow-700' : 
+                              'bg-green-100 text-green-700'
+                            }`}>
+                              {formatTime(timeRemaining)}
+                            </span>
+                            <span className="text-xs text-slate-500">• Strict Mode</span>
+                          </div>
                         ) : (
                           <span className="text-sm text-slate-500 px-2 py-1">
-                            Timer will start when you begin typing
+                            Timer will start when you begin typing (Strict Mode)
                           </span>
                         )}
                       </div>
@@ -585,6 +593,18 @@ export function WritingEditor() {
                   </div>
                 </div>
               </div>
+
+              {/* Timer Warning */}
+              {isTimerActive && (
+                <div className="mb-4 p-3 bg-orange-50 border border-orange-200 rounded-lg">
+                  <div className="flex items-center space-x-2">
+                    <span className="text-orange-600 text-sm">⚠️</span>
+                    <span className="text-sm text-orange-700 font-medium">
+                      Strict Timer Mode: Timer cannot be stopped once started. Complete your writing or submit for analysis.
+                    </span>
+                  </div>
+                </div>
+              )}
 
               {/* Writing Interface */}
               <div className="space-y-2">
@@ -694,18 +714,21 @@ export function WritingEditor() {
               <div className="flex justify-end mt-4">
                 <Button
                   variant="outline"
-                  onClick={async () => {
+                  onClick={() => {
+                    if (isTimerActive) {
+                      toast({
+                        title: "Timer Running",
+                        description: "You cannot clear text while the timer is active. Please complete your writing task or submit for analysis.",
+                        variant: "destructive",
+                      });
+                      return;
+                    }
                     setText("");
                     setFeedback(null);
                     localStorage.removeItem(TEXT_STORAGE_KEY);
-                    // Reset timer when clearing text
-                    setTimeRemaining(null);
-                    setIsTimerActive(false);
-                    setTimerStarted(false);
-                    await stopTimerOnBackend(); // Clear timer from backend
                   }}
                   className="text-sm"
-                  disabled={isAnalyzing}
+                  disabled={isAnalyzing || isTimerActive}
                 >
                   Clear Text
                 </Button>
