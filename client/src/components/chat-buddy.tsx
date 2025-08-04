@@ -109,7 +109,7 @@ export function ChatBuddy() {
       const SpeechRecognitionClass = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
       const recognition = new SpeechRecognitionClass() as SpeechRecognition;
       
-      recognition.continuous = false;
+      recognition.continuous = true;
       recognition.interimResults = true;
       recognition.lang = 'en-US';
 
@@ -119,14 +119,14 @@ export function ChatBuddy() {
       };
 
       recognition.onresult = (event: SpeechRecognitionEvent) => {
-        const transcript = Array.from(event.results)
-          .map((result: SpeechRecognitionResult) => result[0])
-          .map((result: SpeechRecognitionAlternative) => result.transcript)
-          .join('');
+        // Get the most recent result
+        const lastResultIndex = event.results.length - 1;
+        const lastResult = event.results[lastResultIndex];
+        const transcript = lastResult[0].transcript;
 
-        console.log('Speech recognition result:', transcript, 'Final:', event.results[0].isFinal);
+        console.log('Speech recognition result:', transcript, 'Final:', lastResult.isFinal);
 
-        if (event.results[0].isFinal) {
+        if (lastResult.isFinal && transcript.trim()) {
           if (isInVoiceCall) {
             // In voice call mode, auto-send the message
             console.log('Processing voice message in call mode:', transcript);
@@ -134,7 +134,6 @@ export function ChatBuddy() {
           } else {
             setCurrentMessage(transcript);
           }
-          setIsListening(false);
         }
       };
 
@@ -160,14 +159,16 @@ export function ChatBuddy() {
       };
 
       recognition.onend = () => {
+        console.log('Speech recognition ended');
         setIsListening(false);
-        // If in voice call mode and not manually stopped, restart listening after a short pause
+        // If in voice call mode and not manually stopped, restart listening immediately
         if (isInVoiceCall && !isSpeaking) {
           setTimeout(() => {
             if (isInVoiceCall && !isListening && !isSpeaking) {
+              console.log('Restarting speech recognition after end...');
               startContinuousListening();
             }
-          }, 2000);
+          }, 500);
         }
       };
 
@@ -401,6 +402,12 @@ export function ChatBuddy() {
     if (!transcript.trim()) return;
 
     console.log('Voice message received:', transcript);
+    
+    // Temporarily stop listening while processing
+    if (recognition && isListening) {
+      console.log('Stopping recognition to process message...');
+      recognition.stop();
+    }
 
     const userMessage: Message = {
       sender: 'user',
@@ -451,7 +458,7 @@ export function ChatBuddy() {
         if (isInVoiceCall) {
           startContinuousListening();
         }
-      }, 2000);
+      }, 1000);
     } finally {
       setIsLoading(false);
     }
@@ -481,10 +488,10 @@ export function ChatBuddy() {
         // Auto-start listening again if in voice call mode
         setTimeout(() => {
           if (isInVoiceCall && !isListening) {
-            console.log('Restarting listening after speech...');
+            console.log('Restarting listening after AI speech...');
             startContinuousListening();
           }
-        }, 1000);
+        }, 500);
       };
       
       utterance.onerror = (event) => {
