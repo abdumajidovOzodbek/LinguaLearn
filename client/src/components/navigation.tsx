@@ -1,59 +1,108 @@
-import { authService } from "@/lib/auth";
+import { Link, useLocation } from "react-router-dom";
 import { Button } from "@/components/ui/button";
-import { Flame, Gem, Menu } from "lucide-react";
+import { useAuth } from "@/lib/auth";
+import { Home, PenTool, Mic, MessageSquare, Users, BookOpen, LogOut } from "lucide-react";
 
 export function Navigation() {
-  const user = authService.getUser();
+  const { user, logout } = useAuth();
+  const location = useLocation();
 
-  const handleLogout = () => {
-    authService.logout();
-    window.location.reload();
-  };
+  if (!user) {
+    return null;
+  }
+
+  const isActive = (path: string) => location.pathname === path;
 
   return (
-    <nav className="bg-white shadow-sm border-b border-slate-200">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="flex justify-between items-center h-16">
-          <div className="flex items-center">
-            <div className="flex-shrink-0">
-              <h1 className="text-2xl font-bold text-primary">LinguaAI</h1>
-            </div>
-            <div className="hidden md:block ml-10">
-              <div className="flex items-baseline space-x-4">
-                <a href="#dashboard" className="text-primary font-medium px-3 py-2 rounded-md text-sm">Dashboard</a>
-                <a href="#lessons" className="text-slate-600 hover:text-slate-900 px-3 py-2 rounded-md text-sm">Lessons</a>
-                <a href="#practice" className="text-slate-600 hover:text-slate-900 px-3 py-2 rounded-md text-sm">Practice</a>
-                <a href="#community" className="text-slate-600 hover:text-slate-900 px-3 py-2 rounded-md text-sm">Community</a>
-              </div>
-            </div>
-          </div>
-          <div className="hidden md:block">
-            <div className="ml-4 flex items-center md:ml-6">
-              <div className="flex items-center space-x-4">
-                <div className="flex items-center space-x-2">
-                  <Flame className="text-accent w-4 h-4" />
-                  <span className="text-sm font-medium">{user?.streak || 0} day streak</span>
-                </div>
-                <div className="flex items-center space-x-2">
-                  <Gem className="text-primary w-4 h-4" />
-                  <span className="text-sm font-medium">{user?.totalPoints?.toLocaleString() || 0}</span>
-                </div>
-                <div className="relative">
-                  <img 
-                    className="h-8 w-8 rounded-full" 
-                    src="https://images.unsplash.com/photo-1472099645785-5658abf4ff4e?ixlib=rb-4.0.3&ixid=MnwxMjA3fDB8MHxwaG90by1wYWdlfHx8fGVufDB8fHx8&auto=format&fit=crop&w=150&h=150" 
-                    alt="User profile" 
-                  />
-                </div>
-                <Button variant="outline" size="sm" onClick={handleLogout}>
-                  Logout
+    <nav className="bg-white border-b border-slate-200 shadow-sm">
+      <div className="container mx-auto px-4">
+        <div className="flex items-center justify-between h-16">
+          <div className="flex items-center space-x-8">
+            <Link to="/dashboard" className="text-xl font-bold text-slate-900">
+              LinguaAI
+            </Link>
+
+            <div className="hidden md:flex space-x-1">
+              <Link to="/dashboard">
+                <Button 
+                  variant={isActive("/dashboard") ? "default" : "ghost"} 
+                  size="sm" 
+                  className="flex items-center space-x-2"
+                >
+                  <Home className="w-4 h-4" />
+                  <span>Dashboard</span>
                 </Button>
-              </div>
+              </Link>
+
+              <Link to="/writing">
+                <Button 
+                  variant={isActive("/writing") ? "default" : "ghost"} 
+                  size="sm" 
+                  className="flex items-center space-x-2"
+                >
+                  <PenTool className="w-4 h-4" />
+                  <span>Writing</span>
+                </Button>
+              </Link>
+
+              <Link to="/speaking">
+                <Button 
+                  variant={isActive("/speaking") ? "default" : "ghost"} 
+                  size="sm" 
+                  className="flex items-center space-x-2"
+                >
+                  <Mic className="w-4 h-4" />
+                  <span>Speaking</span>
+                </Button>
+              </Link>
+
+              <Link to="/chat">
+                <Button 
+                  variant={isActive("/chat") ? "default" : "ghost"} 
+                  size="sm" 
+                  className="flex items-center space-x-2"
+                >
+                  <MessageSquare className="w-4 h-4" />
+                  <span>Chat</span>
+                </Button>
+              </Link>
+
+              <Link to="/community">
+                <Button 
+                  variant={isActive("/community") ? "default" : "ghost"} 
+                  size="sm" 
+                  className="flex items-center space-x-2"
+                >
+                  <Users className="w-4 h-4" />
+                  <span>Community</span>
+                </Button>
+              </Link>
+
+              <Link to="/lessons">
+                <Button 
+                  variant={isActive("/lessons") ? "default" : "ghost"} 
+                  size="sm" 
+                  className="flex items-center space-x-2"
+                >
+                  <BookOpen className="w-4 h-4" />
+                  <span>Lessons</span>
+                </Button>
+              </Link>
             </div>
           </div>
-          <div className="md:hidden">
-            <Button variant="ghost" size="sm">
-              <Menu className="w-5 h-5" />
+
+          <div className="flex items-center space-x-4">
+            <span className="text-sm text-slate-600">
+              Level {user.level} • {user.totalPoints} XP
+            </span>
+            <Button 
+              variant="outline" 
+              size="sm" 
+              onClick={logout}
+              className="flex items-center space-x-2"
+            >
+              <LogOut className="w-4 h-4" />
+              <span>Logout</span>
             </Button>
           </div>
         </div>

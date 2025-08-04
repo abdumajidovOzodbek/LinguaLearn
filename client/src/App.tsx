@@ -1,36 +1,135 @@
-import { Switch, Route } from "wouter";
-import { queryClient } from "./lib/queryClient";
-import { QueryClientProvider } from "@tanstack/react-query";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { Toaster } from "@/components/ui/toaster";
-import { TooltipProvider } from "@/components/ui/tooltip";
-import { authService } from "./lib/auth";
-import NotFound from "@/pages/not-found";
-import Dashboard from "@/pages/dashboard";
-import Auth from "@/pages/auth";
+import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
+import { AuthProvider, useAuth } from "@/lib/auth";
+import { AuthPage } from "@/pages/auth";
+import { Dashboard } from "@/pages/dashboard";
+import { WritingPage } from "@/pages/writing";
+import { SpeakingPage } from "@/pages/speaking";
+import { ChatPage } from "@/pages/chat";
+import { CommunityPage } from "@/pages/community";
+import { LessonsPage } from "@/pages/lessons";
+import { NotFoundPage } from "@/pages/not-found";
+import { Navigation } from "@/components/navigation";
 
-function Router() {
-  const isAuthenticated = authService.isAuthenticated();
+const queryClient = new QueryClient({
+  defaultOptions: {
+    queries: {
+      staleTime: 1000 * 60 * 5, // 5 minutes
+      retry: 1,
+    },
+  },
+});
 
-  if (!isAuthenticated) {
-    return <Auth />;
+function ProtectedRoute({ children }: { children: React.ReactNode }) {
+  const { user, isLoading } = useAuth();
+
+  if (isLoading) {
+    return <div className="flex items-center justify-center min-h-screen">Loading...</div>;
   }
 
+  if (!user) {
+    return <Navigate to="/auth" replace />;
+  }
+
+  return <>{children}</>;
+}
+
+function AppLayout({ children }: { children: React.ReactNode }) {
   return (
-    <Switch>
-      <Route path="/" component={Dashboard} />
-      <Route path="/dashboard" component={Dashboard} />
-      <Route component={NotFound} />
-    </Switch>
+    <div className="min-h-screen bg-gradient-to-br from-slate-50 to-blue-50">
+      <Navigation />
+      <main className="container mx-auto px-4 py-8">
+        {children}
+      </main>
+    </div>
+  );
+}
+
+function AppRoutes() {
+  const { user } = useAuth();
+
+  return (
+    <Routes>
+      <Route 
+        path="/auth" 
+        element={user ? <Navigate to="/dashboard" replace /> : <AuthPage />} 
+      />
+      <Route 
+        path="/dashboard" 
+        element={
+          <ProtectedRoute>
+            <AppLayout>
+              <Dashboard />
+            </AppLayout>
+          </ProtectedRoute>
+        } 
+      />
+      <Route 
+        path="/writing" 
+        element={
+          <ProtectedRoute>
+            <AppLayout>
+              <WritingPage />
+            </AppLayout>
+          </ProtectedRoute>
+        } 
+      />
+      <Route 
+        path="/speaking" 
+        element={
+          <ProtectedRoute>
+            <AppLayout>
+              <SpeakingPage />
+            </AppLayout>
+          </ProtectedRoute>
+        } 
+      />
+      <Route 
+        path="/chat" 
+        element={
+          <ProtectedRoute>
+            <AppLayout>
+              <ChatPage />
+            </AppLayout>
+          </ProtectedRoute>
+        } 
+      />
+      <Route 
+        path="/community" 
+        element={
+          <ProtectedRoute>
+            <AppLayout>
+              <CommunityPage />
+            </AppLayout>
+          </ProtectedRoute>
+        } 
+      />
+      <Route 
+        path="/lessons" 
+        element={
+          <ProtectedRoute>
+            <AppLayout>
+              <LessonsPage />
+            </AppLayout>
+          </ProtectedRoute>
+        } 
+      />
+      <Route path="/" element={<Navigate to="/dashboard" replace />} />
+      <Route path="*" element={<NotFoundPage />} />
+    </Routes>
   );
 }
 
 function App() {
   return (
     <QueryClientProvider client={queryClient}>
-      <TooltipProvider>
-        <Toaster />
-        <Router />
-      </TooltipProvider>
+      <BrowserRouter>
+        <AuthProvider>
+          <AppRoutes />
+          <Toaster />
+        </AuthProvider>
+      </BrowserRouter>
     </QueryClientProvider>
   );
 }
