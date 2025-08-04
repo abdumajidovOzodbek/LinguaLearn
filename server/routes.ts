@@ -134,13 +134,16 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // Writing analysis routes
   app.post("/api/writing/analyze", authenticateToken, async (req: any, res) => {
     try {
-      const { content, prompt } = req.body;
+      const { content, prompt, userLevel } = req.body;
 
       if (!content || content.trim().length === 0) {
         return res.status(400).json({ message: "Content is required" });
       }
 
-      const feedback = await analyzeGrammar(content, prompt);
+      // Use the userLevel from the request, fallback to level 1
+      const level = userLevel || 1;
+
+      const feedback = await analyzeGrammar(content, prompt, level);
 
       // Only return feedback, don't save to database
       res.json({ feedback });
@@ -151,13 +154,13 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   app.post("/api/writing/submit", authenticateToken, async (req: any, res) => {
     try {
-      const { content, prompt } = req.body;
+      const { content, prompt, userLevel } = req.body;
 
       if (!content || content.trim().length === 0) {
         return res.status(400).json({ message: "Content is required" });
       }
 
-      const feedback = await analyzeGrammar(content, prompt);
+      const feedback = await analyzeGrammar(content, prompt, userLevel || 1);
 
       // Save writing sample with feedback
       const writingSample = await storage.createWritingSample({

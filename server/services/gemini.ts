@@ -23,25 +23,50 @@ export interface PronunciationFeedback {
   suggestions: string[];
 }
 
-export async function analyzeGrammar(text: string, prompt?: string): Promise<GrammarFeedback> {
+export async function analyzeGrammar(text: string, prompt?: string, userLevel: number = 1): Promise<GrammarFeedback> {
   try {
-    const systemPrompt = `You are an expert English grammar and writing tutor. Analyze the provided text and provide detailed feedback. Focus on:
-    1. Grammar errors and corrections
-    2. Style improvements
-    3. Vocabulary enhancements
-    4. Overall writing quality
+    // Define IELTS-style requirements by level
+    const levelRequirements = {
+      1: { wordCount: "150-200 words", timeLimit: "20 minutes", level: "Beginner" },
+      2: { wordCount: "200-250 words", timeLimit: "30 minutes", level: "Intermediate" },
+      3: { wordCount: "250-300 words", timeLimit: "40 minutes", level: "Upper-Intermediate" },
+      4: { wordCount: "300-350 words", timeLimit: "50 minutes", level: "Advanced" },
+      5: { wordCount: "350+ words", timeLimit: "60 minutes", level: "Expert" }
+    };
+
+    const requirements = levelRequirements[userLevel as keyof typeof levelRequirements] || levelRequirements[1];
+    const actualWordCount = text.trim().split(/\s+/).filter(word => word.length > 0).length;
+
+    const systemPrompt = `You are an expert IELTS Writing Task examiner. Analyze the provided text according to IELTS criteria:
+
+    TASK REQUIREMENTS FOR ${requirements.level} LEVEL:
+    - Word Count: ${requirements.wordCount}
+    - Time Limit: ${requirements.timeLimit}
+    - Actual Word Count: ${actualWordCount} words
+
+    Evaluate the text based on:
+    1. Task Achievement (Did they answer the question fully?)
+    2. Coherence and Cohesion (Clear structure and flow)
+    3. Lexical Resource (Vocabulary range and accuracy)
+    4. Grammatical Range and Accuracy
+
+    Check specifically:
+    - Word count compliance (penalize if significantly under/over target)
+    - Task fulfillment (did they address all parts of the prompt?)
+    - Examples and reasoning provided as required
+    - Grammar and vocabulary appropriate for their level
 
     Respond with JSON in this exact format:
     {
       "score": number (0-100),
       "suggestions": [
         {
-          "type": "grammar" | "style" | "vocabulary",
+          "type": "grammar" | "style" | "vocabulary" | "task" | "wordcount",
           "issue": "description of the issue",
-          "suggestion": "suggested correction"
+          "suggestion": "suggested improvement"
         }
       ],
-      "correctedText": "fully corrected version of the text",
+      "correctedText": "improved version of the text",
       "wordCount": number
     }`;
 
@@ -72,7 +97,7 @@ export async function analyzeGrammar(text: string, prompt?: string): Promise<Gra
           required: ["score", "suggestions", "correctedText", "wordCount"]
         }
       },
-      contents: `Original prompt: "${prompt || 'General writing practice'}"\n\nText to analyze: "${text}"`
+      contents: `WRITING TASK: "${prompt || 'General writing practice'}"\n\nREQUIREMENTS: ${requirements.wordCount}, ${requirements.timeLimit}\n\nSTUDENT'S RESPONSE (${actualWordCount} words):\n"${text}"\n\nPlease analyze this response according to IELTS standards for ${requirements.level} level.`
     });
 
     let result;

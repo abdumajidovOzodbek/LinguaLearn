@@ -238,7 +238,8 @@ export function WritingEditor() {
     try {
       const response = await authenticatedRequest('POST', '/api/writing/analyze', {
         content: text,
-        prompt: currentPrompt.topic
+        prompt: currentPrompt.topic,
+        userLevel: getUserLevel()
       });
       const result = await response.json();
       setFeedback(result.feedback);
@@ -283,7 +284,8 @@ export function WritingEditor() {
     try {
       const response = await authenticatedRequest('POST', '/api/writing/submit', {
         content: text,
-        prompt: currentPrompt.topic
+        prompt: currentPrompt.topic,
+        userLevel: getUserLevel()
       });
 
       const result = await response.json();
