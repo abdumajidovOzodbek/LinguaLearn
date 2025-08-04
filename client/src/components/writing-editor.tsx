@@ -43,7 +43,38 @@ export function WritingEditor() {
   const [showAllSuggestions, setShowAllSuggestions] = useState(false);
   const [expandedReviews, setExpandedReviews] = useState<Set<string>>(new Set());
 
-  const prompt = "Describe your ideal weekend and explain why these activities make you happy.";
+  const prompts = [
+    "Describe your ideal weekend and explain why these activities make you happy.",
+    "Write about a memorable trip you took and what made it special.",
+    "Discuss the advantages and disadvantages of remote work.",
+    "Describe your favorite book or movie and explain why you recommend it.",
+    "Write about a skill you would like to learn and why it interests you.",
+    "Explain how technology has changed daily life in the past decade.",
+    "Describe your hometown and what makes it unique.",
+    "Write about a person who has influenced your life significantly.",
+    "Discuss the importance of environmental protection in modern society.",
+    "Describe your dream job and the steps you would take to achieve it.",
+    "Write about a cultural tradition from your country that you value.",
+    "Explain the benefits and challenges of learning a second language.",
+    "Describe a problem in your community and propose a solution.",
+    "Write about your favorite season and the activities you enjoy during it.",
+    "Discuss the role of social media in modern communication.",
+    "Describe a goal you have achieved and the challenges you overcame.",
+    "Write about the importance of friendship in your life.",
+    "Explain how food brings people together in your culture.",
+    "Describe a historical event that interests you and why.",
+    "Write about the balance between work and personal life."
+  ];
+  
+  const [currentPrompt, setCurrentPrompt] = useState(prompts[Math.floor(Math.random() * prompts.length)]);
+  
+  const getNewPrompt = () => {
+    let newPrompt;
+    do {
+      newPrompt = prompts[Math.floor(Math.random() * prompts.length)];
+    } while (newPrompt === currentPrompt && prompts.length > 1);
+    setCurrentPrompt(newPrompt);
+  };
 
   useEffect(() => {
     const debounceTimeout = setTimeout(() => {
@@ -192,8 +223,18 @@ export function WritingEditor() {
 
               <div className="mb-4">
                 <div className="bg-slate-50 rounded-lg p-4 mb-4">
-                  <h4 className="font-medium text-slate-900 mb-2">Writing Prompt:</h4>
-                  <p className="text-slate-700">{prompt}</p>
+                  <div className="flex justify-between items-start mb-2">
+                    <h4 className="font-medium text-slate-900">Writing Prompt:</h4>
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      onClick={getNewPrompt}
+                      className="text-xs text-indigo-600 hover:text-indigo-800"
+                    >
+                      New Prompt
+                    </Button>
+                  </div>
+                  <p className="text-slate-700">{currentPrompt}</p>
                 </div>
               </div>
 

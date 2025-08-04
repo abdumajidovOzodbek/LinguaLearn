@@ -30,7 +30,38 @@ export function SpeakingPractice() {
   const audioElementRef = useRef<HTMLAudioElement | null>(null);
   const { toast } = useToast();
 
-  const practiceText = "The weather today is absolutely beautiful, perfect for a picnic in the park.";
+  const practiceTexts = [
+    "The weather today is absolutely beautiful, perfect for a picnic in the park.",
+    "Learning a new language opens doors to different cultures and opportunities.",
+    "Technology has revolutionized the way we communicate with people around the world.",
+    "Reading books regularly improves vocabulary and critical thinking skills significantly.",
+    "Traveling to new places broadens your perspective and creates lasting memories.",
+    "Regular exercise and healthy eating habits contribute to overall well-being.",
+    "Music has the power to bring people together regardless of their background.",
+    "Education is the foundation for personal growth and professional success.",
+    "Protecting our environment is crucial for future generations to thrive.",
+    "Building strong relationships requires trust, communication, and mutual respect.",
+    "The internet has made information more accessible than ever before in history.",
+    "Cooking traditional recipes connects us to our cultural heritage and family traditions.",
+    "Setting clear goals and working consistently towards them leads to achievement.",
+    "Art and creativity play important roles in expressing emotions and ideas.",
+    "Understanding different perspectives helps us become more empathetic and tolerant.",
+    "Time management skills are essential for balancing work and personal life effectively.",
+    "Volunteering in your community creates positive change and personal satisfaction.",
+    "Learning from mistakes is an important part of personal development and growth.",
+    "Good communication skills are valuable in both professional and personal relationships.",
+    "Staying curious and asking questions leads to continuous learning and discovery."
+  ];
+  
+  const [currentPracticeText, setCurrentPracticeText] = useState(practiceTexts[Math.floor(Math.random() * practiceTexts.length)]);
+  
+  const getNewPracticeText = () => {
+    let newText;
+    do {
+      newText = practiceTexts[Math.floor(Math.random() * practiceTexts.length)];
+    } while (newText === currentPracticeText && practiceTexts.length > 1);
+    setCurrentPracticeText(newText);
+  };
 
   const setupAudioVisualization = (stream: MediaStream) => {
     try {
@@ -153,7 +184,7 @@ export function SpeakingPractice() {
     try {
       const formData = new FormData();
       formData.append('audio', audioBlob, 'recording.webm');
-      formData.append('text', practiceText); // Send the practice text
+      formData.append('text', currentPracticeText); // Send the practice text
 
       console.log('Sending audio for analysis...', audioBlob.size, 'bytes');
       const response = await authenticatedRequest('POST', '/api/speaking/analyze', formData);
@@ -215,8 +246,18 @@ export function SpeakingPractice() {
         
         <div className="mb-6">
           <div className="bg-slate-50 rounded-lg p-4 mb-4">
-            <h4 className="font-medium text-slate-900 mb-2">Practice Sentence:</h4>
-            <p className="text-lg text-slate-700 font-medium">"{practiceText}"</p>
+            <div className="flex justify-between items-start mb-2">
+              <h4 className="font-medium text-slate-900">Practice Sentence:</h4>
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={getNewPracticeText}
+                className="text-xs text-indigo-600 hover:text-indigo-800"
+              >
+                New Text
+              </Button>
+            </div>
+            <p className="text-lg text-slate-700 font-medium">"{currentPracticeText}"</p>
           </div>
           
           {/* Voice Recording Interface */}

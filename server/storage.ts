@@ -150,6 +150,140 @@ Irregular verbs have unique past tense forms:
         },
         {
           _id: new ObjectId(),
+          title: "Conversational English Essentials",
+          description: "Master everyday conversations with practical phrases and expressions",
+          category: "speaking",
+          difficulty: "beginner",
+          content: `# Conversational English Essentials
+
+## Common Greetings
+- Hello! How are you?
+- Good morning/afternoon/evening
+- Nice to meet you
+- How's your day going?
+
+## Making Small Talk
+- What do you do for work?
+- Do you have any plans for the weekend?
+- Have you been here before?
+- The weather is nice today, isn't it?
+
+## Polite Expressions
+- Excuse me, could you help me?
+- Thank you so much
+- I'm sorry, I didn't catch that
+- Would you mind repeating that?
+
+## Practice Scenarios
+1. Meeting someone new at a party
+2. Ordering food at a restaurant
+3. Asking for directions
+4. Making a phone call`,
+          duration: 15,
+          tags: ["speaking", "conversation", "phrases"],
+          createdAt: new Date()
+        },
+        {
+          _id: new ObjectId(),
+          title: "Business English Communication",
+          description: "Professional writing and speaking skills for the workplace",
+          category: "business",
+          difficulty: "advanced",
+          content: `# Business English Communication
+
+## Email Writing
+- Subject lines that get attention
+- Professional greetings and closings
+- Clear and concise messaging
+- Follow-up strategies
+
+## Meeting Vocabulary
+- Scheduling and agenda setting
+- Presenting ideas effectively
+- Asking questions and clarifying
+- Making decisions and action items
+
+## Presentation Skills
+- Engaging opening statements
+- Structuring your content
+- Visual aid integration
+- Handling Q&A sessions`,
+          duration: 25,
+          tags: ["business", "writing", "presentations"],
+          createdAt: new Date()
+        },
+        {
+          _id: new ObjectId(),
+          title: "Travel English Survival Guide",
+          description: "Essential phrases and vocabulary for traveling abroad",
+          category: "vocabulary",
+          difficulty: "beginner",
+          content: `# Travel English Survival Guide
+
+## At the Airport
+- Where is the check-in counter?
+- May I see your passport?
+- What gate is my flight?
+- Is there a delay?
+
+## Hotel Communication
+- I have a reservation under...
+- What time is check-out?
+- Could I get an extra towel?
+- Is breakfast included?
+
+## Getting Around
+- How do I get to...?
+- How much does it cost?
+- Where is the nearest subway?
+- Can you call a taxi for me?
+
+## Emergency Phrases
+- I need help
+- Where is the hospital?
+- I've lost my wallet
+- Can you speak more slowly?`,
+          duration: 18,
+          tags: ["travel", "vocabulary", "phrases"],
+          createdAt: new Date()
+        },
+        {
+          _id: new ObjectId(),
+          title: "Academic Writing Fundamentals",
+          description: "Structure, style, and techniques for academic essays and papers",
+          category: "writing",
+          difficulty: "intermediate",
+          content: `# Academic Writing Fundamentals
+
+## Essay Structure
+- Introduction with clear thesis
+- Body paragraphs with evidence
+- Logical transitions
+- Strong conclusion
+
+## Academic Vocabulary
+- Formal vs informal language
+- Transition words and phrases
+- Citing sources properly
+- Avoiding common mistakes
+
+## Research Skills
+- Finding reliable sources
+- Taking effective notes
+- Paraphrasing and summarizing
+- Creating bibliographies
+
+## Practice Exercises
+1. Write a 5-paragraph essay
+2. Practice citing sources
+3. Identify formal language patterns
+4. Edit for clarity and concision`,
+          duration: 30,
+          tags: ["writing", "academic", "essays"],
+          createdAt: new Date()
+        },
+        {
+          _id: new ObjectId(),
           title: "Business Email Writing",
           description: "Professional communication skills for workplace success",
           category: "writing",

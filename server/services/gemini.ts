@@ -99,7 +99,15 @@ export async function analyzePronunciation(audioBuffer: Buffer, practiceText?: s
   try {
     console.log(`Received audio buffer of ${audioBuffer.length} bytes`);
     
-    const targetText = practiceText || "The weather today is absolutely beautiful, perfect for a picnic in the park.";
+    const defaultTexts = [
+      "The weather today is absolutely beautiful, perfect for a picnic in the park.",
+      "Learning a new language opens doors to different cultures and opportunities.",
+      "Technology has revolutionized the way we communicate with people around the world.",
+      "Reading books regularly improves vocabulary and critical thinking skills significantly.",
+      "Traveling to new places broadens your perspective and creates lasting memories."
+    ];
+    
+    const targetText = practiceText || defaultTexts[Math.floor(Math.random() * defaultTexts.length)];
     console.log(`Target text: "${targetText}"`);
 
     // Use Gemini's audio analysis capabilities to transcribe the audio
