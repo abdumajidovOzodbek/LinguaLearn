@@ -43,8 +43,9 @@ export function WritingEditor() {
   const [showAllSuggestions, setShowAllSuggestions] = useState(false);
   const [expandedReviews, setExpandedReviews] = useState<Set<string>>(new Set());
 
-  // Preserve text content when switching tabs
-  const [savedText, setSavedText] = useState("");
+  // Storage keys for persistence
+  const TEXT_STORAGE_KEY = 'writing-editor-text';
+  const TOPIC_STORAGE_KEY = 'writing-editor-topic';
 
   const promptsByLevel = {
     1: {
@@ -217,6 +218,17 @@ export function WritingEditor() {
   };
 
   const [currentPrompt, setCurrentPrompt] = useState(() => {
+    // Try to restore topic from localStorage first
+    const savedTopic = localStorage.getItem(TOPIC_STORAGE_KEY);
+    if (savedTopic) {
+      try {
+        return JSON.parse(savedTopic);
+      } catch (error) {
+        console.error('Failed to parse saved topic:', error);
+      }
+    }
+    
+    // Otherwise get a random prompt
     const userLevel = getUserLevel();
     const levelPrompts = promptsByLevel[userLevel as keyof typeof promptsByLevel].prompts;
     return levelPrompts[Math.floor(Math.random() * levelPrompts.length)];
@@ -230,21 +242,28 @@ export function WritingEditor() {
       newPrompt = levelPrompts[Math.floor(Math.random() * levelPrompts.length)];
     } while (newPrompt === currentPrompt && levelPrompts.length > 1);
     setCurrentPrompt(newPrompt);
+    localStorage.setItem(TOPIC_STORAGE_KEY, JSON.stringify(newPrompt));
   };
 
-  // Save text whenever it changes
+  // Load text from localStorage on component mount
+  useEffect(() => {
+    const savedText = localStorage.getItem(TEXT_STORAGE_KEY);
+    if (savedText && !text) {
+      setText(savedText);
+    }
+  }, []);
+
+  // Save text to localStorage whenever it changes
   useEffect(() => {
     if (text.trim()) {
-      setSavedText(text);
+      localStorage.setItem(TEXT_STORAGE_KEY, text);
     }
   }, [text]);
 
-  // Restore text when switching to write tab
+  // Save topic to localStorage whenever it changes
   useEffect(() => {
-    if (currentTab === "write" && savedText && !text) {
-      setText(savedText);
-    }
-  }, [currentTab]);
+    localStorage.setItem(TOPIC_STORAGE_KEY, JSON.stringify(currentPrompt));
+  }, [currentPrompt]);
 
   const handleTabChange = (newTab: string) => {
     setCurrentTab(newTab);
@@ -321,8 +340,8 @@ export function WritingEditor() {
       });
 
       setText("");
-      setSavedText("");
       setFeedback(null);
+      localStorage.removeItem(TEXT_STORAGE_KEY);
     } catch (error) {
       toast({
         title: "Submission Failed",
@@ -531,8 +550,8 @@ export function WritingEditor() {
                   variant="outline"
                   onClick={() => {
                     setText("");
-                    setSavedText("");
                     setFeedback(null);
+                    localStorage.removeItem(TEXT_STORAGE_KEY);
                   }}
                   className="text-sm"
                 >
