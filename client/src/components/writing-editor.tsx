@@ -443,7 +443,7 @@ export function WritingEditor() {
               {feedback && feedback.suggestions && feedback.suggestions.length > 0 && (
                 <div className="mt-4 space-y-2">
                   <div className="flex items-center justify-between mb-2">
-                    <h4 className="font-medium text-slate-900">AI Suggestions:</h4>
+                    <h4 className="font-medium text-slate-900">Your Writing Coach Says:</h4>
                     {feedback.suggestions.length > 3 && (
                       <Button
                         variant="ghost"
@@ -451,38 +451,51 @@ export function WritingEditor() {
                         onClick={() => setShowAllSuggestions(!showAllSuggestions)}
                         className="text-xs"
                       >
-                        {showAllSuggestions ? 'Show Less' : `Show More (${feedback.suggestions.length})`}
+                        {showAllSuggestions ? 'Show Less' : `Show More Tips (${feedback.suggestions.length})`}
                       </Button>
                     )}
                   </div>
                   {(showAllSuggestions ? feedback.suggestions : feedback.suggestions.slice(0, 3)).map((suggestion, index) => (
                     <div key={index} className={`border rounded-lg p-3 ${
-                      suggestion.type === 'grammar' 
-                        ? 'bg-accent/5 border-accent/20' 
-                        : 'bg-blue-50 border-blue-200'
+                      suggestion.type === 'encouragement' 
+                        ? 'bg-green-50 border-green-200' 
+                        : suggestion.type === 'grammar' 
+                        ? 'bg-yellow-50 border-yellow-200' 
+                        : suggestion.type === 'wordcount'
+                        ? 'bg-blue-50 border-blue-200'
+                        : 'bg-purple-50 border-purple-200'
                     }`}>
                       <div className="flex items-start space-x-2">
-                        {suggestion.type === 'grammar' ? (
-                          <AlertTriangle className="text-accent w-4 h-4 mt-0.5" />
+                        {suggestion.type === 'encouragement' ? (
+                          <Star className="text-green-600 w-4 h-4 mt-0.5" />
+                        ) : suggestion.type === 'grammar' ? (
+                          <AlertTriangle className="text-yellow-600 w-4 h-4 mt-0.5" />
                         ) : (
                           <Lightbulb className="text-blue-600 w-4 h-4 mt-0.5" />
                         )}
                         <div className="flex-1">
                           <p className="text-sm text-slate-900 font-medium">
-                            {suggestion.type === 'grammar' ? 'Grammar Issue' : 'Style Suggestion'}
+                            {suggestion.type === 'encouragement' ? '🎉 Excellent!' : 
+                             suggestion.type === 'grammar' ? '📝 Grammar Tip' : 
+                             suggestion.type === 'wordcount' ? '📊 Word Count' :
+                             suggestion.type === 'task' ? '🎯 Task Focus' :
+                             suggestion.type === 'vocabulary' ? '💡 Vocabulary' :
+                             '✨ Style Tip'}
                           </p>
                           <p className="text-sm text-slate-600">{suggestion.issue}</p>
                           <p className="text-sm text-slate-600 mt-1">
-                            <strong>Suggestion:</strong> {suggestion.suggestion}
+                            <strong>{suggestion.type === 'encouragement' ? 'Keep it up:' : 'Next step:'}</strong> {suggestion.suggestion}
                           </p>
-                          <Button
-                            variant="link"
-                            size="sm"
-                            className="h-auto p-0 text-primary hover:underline mt-1"
-                            onClick={() => applySuggestion(suggestion)}
-                          >
-                            Apply {suggestion.type === 'grammar' ? 'correction' : 'suggestion'}
-                          </Button>
+                          {suggestion.type !== 'encouragement' && (
+                            <Button
+                              variant="link"
+                              size="sm"
+                              className="h-auto p-0 text-primary hover:underline mt-1"
+                              onClick={() => applySuggestion(suggestion)}
+                            >
+                              Try this improvement
+                            </Button>
+                          )}
                         </div>
                       </div>
                     </div>

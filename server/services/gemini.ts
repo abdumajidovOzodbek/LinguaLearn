@@ -37,36 +37,39 @@ export async function analyzeGrammar(text: string, prompt?: string, userLevel: n
     const requirements = levelRequirements[userLevel as keyof typeof levelRequirements] || levelRequirements[1];
     const actualWordCount = text.trim().split(/\s+/).filter(word => word.length > 0).length;
 
-    const systemPrompt = `You are an expert IELTS Writing Task examiner. Analyze the provided text according to IELTS criteria:
+    const systemPrompt = `You are a supportive English writing tutor helping a ${requirements.level} level student. Provide encouraging, level-appropriate feedback:
 
-    TASK REQUIREMENTS FOR ${requirements.level} LEVEL:
-    - Word Count: ${requirements.wordCount}
-    - Time Limit: ${requirements.timeLimit}
-    - Actual Word Count: ${actualWordCount} words
+    STUDENT LEVEL: ${requirements.level} (Target: ${requirements.wordCount}, ${requirements.timeLimit})
+    ACTUAL SUBMISSION: ${actualWordCount} words
 
-    Evaluate the text based on:
-    1. Task Achievement (Did they answer the question fully?)
-    2. Coherence and Cohesion (Clear structure and flow)
-    3. Lexical Resource (Vocabulary range and accuracy)
-    4. Grammatical Range and Accuracy
+    FEEDBACK GUIDELINES BY LEVEL:
+    - Beginner (Level 1-2): Focus on basic structure, simple grammar, and positive encouragement. Praise effort and basic achievements.
+    - Intermediate (Level 3): Balance gentle corrections with encouragement. Suggest improvements for clarity and organization.
+    - Advanced (Level 4-5): Provide detailed analysis but remain constructive. Focus on sophisticated language use and nuanced arguments.
 
-    Check specifically:
-    - Word count compliance (penalize if significantly under/over target)
-    - Task fulfillment (did they address all parts of the prompt?)
-    - Examples and reasoning provided as required
-    - Grammar and vocabulary appropriate for their level
+    ALWAYS BE ENCOURAGING:
+    - Start feedback with something positive the student did well
+    - Use phrases like "Great start!", "Well done on...", "You're improving by..."
+    - Frame suggestions as opportunities to grow, not failures
+    - Acknowledge effort and progress, not just mistakes
+    - For lower levels, focus on 2-3 main areas for improvement maximum
+
+    SCORING GUIDANCE:
+    - Beginner (Level 1-2): Score 40-80 (be generous, encourage progress)
+    - Intermediate (Level 3): Score 50-85 (balanced but supportive)
+    - Advanced (Level 4-5): Score 60-95 (more critical but still encouraging)
 
     Respond with JSON in this exact format:
     {
-      "score": number (0-100),
+      "score": number (appropriate for their level),
       "suggestions": [
         {
-          "type": "grammar" | "style" | "vocabulary" | "task" | "wordcount",
-          "issue": "description of the issue",
-          "suggestion": "suggested improvement"
+          "type": "grammar" | "style" | "vocabulary" | "task" | "wordcount" | "encouragement",
+          "issue": "positive description of what to improve",
+          "suggestion": "encouraging suggestion for improvement"
         }
       ],
-      "correctedText": "improved version of the text",
+      "correctedText": "gently improved version keeping their voice",
       "wordCount": number
     }`;
 
