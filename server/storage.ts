@@ -575,92 +575,52 @@ English has 44 distinct sounds (phonemes) that combine to form words.
   async getPendingReviews(limit: number = 10): Promise<any[]> {
     if (!this.db) throw new Error('Database not connected');
 
-    // Get recent writing samples with user information
-    const writingSamples = await this.db.collection('writingSamples')
-      .aggregate([
-        { $sort: { createdAt: -1 } },
-        { $limit: Math.floor(limit / 2) },
-        {
-          $addFields: {
-            userObjectId: {
-              $cond: {
-                if: { $type: "$userId" },
-                then: { 
-                  $cond: {
-                    if: { $eq: [{ $type: "$userId" }, "objectId"] },
-                    then: "$userId",
-                    else: { $toObjectId: "$userId" }
-                  }
-                },
-                else: null
-              }
-            }
-          }
-        },
-        {
-          $lookup: {
-            from: 'users',
-            localField: 'userObjectId',
-            foreignField: '_id',
-            as: 'user'
-          }
-        },
-        { $unwind: { path: '$user', preserveNullAndEmptyArrays: true } }
-      ]).toArray();
+    try {
+      // Get recent writing samples
+      const writingSamples = await this.db.collection('writingSamples')
+        .find({})
+        .sort({ createdAt: -1 })
+        .limit(Math.floor(limit / 2))
+        .toArray();
 
-    // Get recent voice analyses with user information
-    const voiceAnalyses = await this.db.collection('voiceAnalyses')
-      .aggregate([
-        { $sort: { createdAt: -1 } },
-        { $limit: Math.floor(limit / 2) },
-        {
-          $addFields: {
-            userObjectId: {
-              $cond: {
-                if: { $type: "$userId" },
-                then: { 
-                  $cond: {
-                    if: { $eq: [{ $type: "$userId" }, "objectId"] },
-                    then: "$userId",
-                    else: { $toObjectId: "$userId" }
-                  }
-                },
-                else: null
-              }
-            }
-          }
-        },
-        {
-          $lookup: {
-            from: 'users',
-            localField: 'userObjectId',
-            foreignField: '_id',
-            as: 'user'
-          }
-        },
-        { $unwind: { path: '$user', preserveNullAndEmptyArrays: true } }
-      ]).toArray();
+      // Get recent voice analyses
+      const voiceAnalyses = await this.db.collection('voiceAnalyses')
+        .find({})
+        .sort({ createdAt: -1 })
+        .limit(Math.floor(limit / 2))
+        .toArray();
 
-    const reviews = [
-      ...writingSamples.map(sample => ({
-        id: sample._id.toString(),
-        userId: sample.userId,
-        content: sample.content,
-        type: 'writing',
-        createdAt: sample.createdAt,
-        username: sample.user?.username || 'Anonymous User'
-      })),
-      ...voiceAnalyses.map(analysis => ({
-        id: analysis._id.toString(),
-        userId: analysis.userId,
-        transcript: analysis.transcript,
-        type: 'speaking',
-        createdAt: analysis.createdAt,
-        username: analysis.user?.username || 'Anonymous User'
-      }))
-    ];
+      // Get all users for username lookup
+      const users = await this.db.collection('users').find({}).toArray();
+      const userMap = new Map(users.map(user => [user._id.toString(), user.username]));
 
-    return reviews.slice(0, limit);
+      const reviews = [
+        ...writingSamples.map(sample => ({
+          id: sample._id.toString(),
+          userId: sample.userId,
+          content: sample.content,
+          type: 'writing',
+          createdAt: sample.createdAt,
+          username: userMap.get(sample.userId) || 'Anonymous User'
+        })),
+        ...voiceAnalyses.map(analysis => ({
+          id: analysis._id.toString(),
+          userId: analysis.userId,
+          transcript: analysis.transcript,
+          type: 'speaking',
+          createdAt: analysis.createdAt,
+          username: userMap.get(analysis.userId) || 'Anonymous User'
+        }))
+      ];
+
+      // Sort by creation date and limit
+      return reviews
+        .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())
+        .slice(0, limit);
+    } catch (error) {
+      console.error('Error in getPendingReviews:', error);
+      return [];
+    }
   }
 
   async createPeerReview(data: any): Promise<PeerReview> {
