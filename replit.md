@@ -40,10 +40,10 @@ JWT-based authentication system with role-based access:
 
 ## Key Features Implementation
 - **Speaking Practice**: Web Audio API integration with AI-powered pronunciation analysis
-- **Writing Editor**: Real-time grammar checking with debounced API calls for performance
+- **Writing Editor**: IELTS-style level-based writing tasks with analysis only on submission (no real-time checking)
 - **AI Chat Buddy**: Conversational AI using OpenAI's GPT models for interactive learning
 - **Community Reviews**: Peer-to-peer feedback system for collaborative learning
-- **Progress Tracking**: Comprehensive analytics including streaks, points, and achievement systems
+- **Progress Tracking**: Comprehensive analytics including streaks, points, and achievement systems (5000 XP per level)
 
 # External Dependencies
 

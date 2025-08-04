@@ -229,17 +229,7 @@ export function WritingEditor() {
     setCurrentPrompt(newPrompt);
   };
 
-  useEffect(() => {
-    const debounceTimeout = setTimeout(() => {
-      if (text.trim().length > 10) {
-        analyzeText();
-      } else {
-        setFeedback(null);
-      }
-    }, 2000);
-
-    return () => clearTimeout(debounceTimeout);
-  }, [text]);
+  // Removed automatic analysis while typing - only analyze on submit
 
   const analyzeText = async () => {
     if (!text.trim()) return;
@@ -423,25 +413,33 @@ export function WritingEditor() {
                   placeholder="Start writing your response here..."
                 />
 
-                {/* Real-time Analysis Indicator */}
-                {isAnalyzing && (
+                {/* Word count indicator */}
+                {text.trim().length > 0 && (
                   <div className="absolute right-2 top-2">
-                    <Badge variant="outline" className="bg-accent/10 text-accent">
-                      Analyzing...
-                    </Badge>
-                  </div>
-                )}
-
-                {feedback && feedback.suggestions.length > 0 && (
-                  <div className="absolute right-2 top-2">
-                    <Badge variant="outline" className="bg-accent/10 text-accent">
-                      {feedback.suggestions.length} suggestions
+                    <Badge variant="outline" className="bg-blue-50 text-blue-600">
+                      {text.trim().split(/\s+/).length} words
                     </Badge>
                   </div>
                 )}
               </div>
 
-              {/* Grammar Feedback Panel */}
+              {/* Submit Button */}
+              <div className="mt-4 flex justify-between items-center">
+                <div className="text-sm text-slate-600">
+                  {text.trim().length > 0 && (
+                    <span>Current: {text.trim().split(/\s+/).length} words</span>
+                  )}
+                </div>
+                <Button
+                  onClick={submitForReview}
+                  disabled={!text.trim() || isAnalyzing}
+                  className="bg-indigo-600 hover:bg-indigo-700"
+                >
+                  {isAnalyzing ? 'Analyzing...' : 'Submit for Analysis'}
+                </Button>
+              </div>
+
+              {/* Grammar Feedback Panel - Only shown after submission */}
               {feedback && feedback.suggestions && feedback.suggestions.length > 0 && (
                 <div className="mt-4 space-y-2">
                   <div className="flex items-center justify-between mb-2">
@@ -492,21 +490,33 @@ export function WritingEditor() {
                 </div>
               )}
 
-              <div className="flex justify-between items-center mt-6">
-                <div className="flex items-center space-x-4">
-                  <span className="text-sm text-slate-500">
-                    Words: <span className="font-medium">{text.split(/\s+/).filter(word => word.length > 0).length}</span>
-                  </span>
-                  {feedback && (
-                    <span className="text-sm text-slate-500">
-                      Grammar Score: <span className="text-secondary font-medium">{feedback.score}%</span>
-                    </span>
-                  )}
-                </div>
-                <Button onClick={submitForReview} disabled={!text.trim()}>
-                  Submit for Analysis
+              {/* Clear Button */}
+              <div className="flex justify-end mt-4">
+                <Button
+                  variant="outline"
+                  onClick={() => {
+                    setText("");
+                    setFeedback(null);
+                  }}
+                  className="text-sm"
+                >
+                  Clear Text
                 </Button>
               </div>
+              
+              {/* Grammar Score Display - Only shown after submission */}
+              {feedback && (
+                <div className="mt-4 p-4 bg-green-50 border border-green-200 rounded-lg">
+                  <div className="flex items-center justify-between">
+                    <span className="text-sm text-green-700">
+                      <strong>Analysis Complete!</strong>
+                    </span>
+                    <span className="text-sm text-green-700">
+                      Grammar Score: <span className="font-bold">{feedback.score}%</span>
+                    </span>
+                  </div>
+                </div>
+              )}
             </CardContent>
           </Card>
         </TabsContent>
