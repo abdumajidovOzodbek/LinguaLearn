@@ -44,6 +44,7 @@ export function WritingEditor() {
   const [expandedReviews, setExpandedReviews] = useState<Set<string>>(new Set());
   const [timeRemaining, setTimeRemaining] = useState<number | null>(null);
   const [isTimerActive, setIsTimerActive] = useState(false);
+  const [timerStarted, setTimerStarted] = useState(false);
 
   // Storage keys for persistence
   const TEXT_STORAGE_KEY = 'writing-editor-text';
@@ -248,29 +249,24 @@ export function WritingEditor() {
     // Reset timer when getting new prompt
     setTimeRemaining(null);
     setIsTimerActive(false);
+    setTimerStarted(false);
   };
 
-  const startTimer = () => {
-    const userLevel = getUserLevel();
-    const timeInMinutes = {
-      1: 20, // Beginner - 20 minutes
-      2: 25, // Elementary - 25 minutes  
-      3: 30, // Intermediate - 30 minutes
-      4: 35, // Upper-Intermediate - 35 minutes
-      5: 40  // Advanced - 40 minutes
-    }[userLevel] || 20;
-    
-    setTimeRemaining(timeInMinutes * 60); // Convert to seconds
-    setIsTimerActive(true);
-  };
-
-  const stopTimer = () => {
-    setIsTimerActive(false);
-  };
-
-  const resetTimer = () => {
-    setTimeRemaining(null);
-    setIsTimerActive(false);
+  const startTimerAutomatically = () => {
+    if (!timerStarted) {
+      const userLevel = getUserLevel();
+      const timeInMinutes = {
+        1: 20, // Beginner - 20 minutes
+        2: 25, // Elementary - 25 minutes  
+        3: 30, // Intermediate - 30 minutes
+        4: 35, // Upper-Intermediate - 35 minutes
+        5: 40  // Advanced - 40 minutes
+      }[userLevel] || 20;
+      
+      setTimeRemaining(timeInMinutes * 60); // Convert to seconds
+      setIsTimerActive(true);
+      setTimerStarted(true);
+    }
   };
 
   // Timer countdown effect
@@ -313,10 +309,12 @@ export function WritingEditor() {
     }
   }, []);
 
-  // Save text to localStorage whenever it changes
+  // Save text to localStorage whenever it changes and start timer on first typing
   useEffect(() => {
     if (text.trim()) {
       localStorage.setItem(TEXT_STORAGE_KEY, text);
+      // Start timer automatically when user begins typing
+      startTimerAutomatically();
     }
   }, [text]);
 
@@ -382,7 +380,7 @@ export function WritingEditor() {
     }
 
     setIsAnalyzing(true);
-    stopTimer(); // Stop timer when submitting
+    setIsTimerActive(false); // Stop timer when submitting
 
     try {
       const response = await authenticatedRequest('POST', '/api/writing/submit', {
@@ -405,7 +403,10 @@ export function WritingEditor() {
       setText("");
       setFeedback(null);
       localStorage.removeItem(TEXT_STORAGE_KEY);
-      resetTimer(); // Reset timer after successful submission
+      // Reset timer after successful submission
+      setTimeRemaining(null);
+      setIsTimerActive(false);
+      setTimerStarted(false);
     } catch (error) {
       toast({
         title: "Submission Failed",
@@ -499,9 +500,9 @@ export function WritingEditor() {
                         <span>📝 {promptsByLevel[getUserLevel() as keyof typeof promptsByLevel].wordCount}</span>
                       </div>
                       
-                      {/* Timer Controls */}
+                      {/* Timer Display Only */}
                       <div className="flex items-center space-x-2">
-                        {timeRemaining !== null && (
+                        {timeRemaining !== null ? (
                           <span className={`text-sm font-mono px-2 py-1 rounded ${
                             timeRemaining <= 300 ? 'bg-red-100 text-red-700' : 
                             timeRemaining <= 600 ? 'bg-yellow-100 text-yellow-700' : 
@@ -509,30 +510,10 @@ export function WritingEditor() {
                           }`}>
                             {formatTime(timeRemaining)}
                           </span>
-                        )}
-                        
-                        {!isTimerActive && timeRemaining === null && (
-                          <Button size="sm" variant="outline" onClick={startTimer}>
-                            Start Timer
-                          </Button>
-                        )}
-                        
-                        {isTimerActive && (
-                          <Button size="sm" variant="outline" onClick={stopTimer}>
-                            Pause
-                          </Button>
-                        )}
-                        
-                        {!isTimerActive && timeRemaining !== null && timeRemaining > 0 && (
-                          <Button size="sm" variant="outline" onClick={() => setIsTimerActive(true)}>
-                            Resume
-                          </Button>
-                        )}
-                        
-                        {timeRemaining !== null && (
-                          <Button size="sm" variant="ghost" onClick={resetTimer}>
-                            Reset
-                          </Button>
+                        ) : (
+                          <span className="text-sm text-slate-500 px-2 py-1">
+                            Timer will start when you begin typing
+                          </span>
                         )}
                       </div>
                     </div>
@@ -664,7 +645,10 @@ export function WritingEditor() {
                     setText("");
                     setFeedback(null);
                     localStorage.removeItem(TEXT_STORAGE_KEY);
-                    resetTimer();
+                    // Reset timer when clearing text
+                    setTimeRemaining(null);
+                    setIsTimerActive(false);
+                    setTimerStarted(false);
                   }}
                   className="text-sm"
                   disabled={isAnalyzing}
