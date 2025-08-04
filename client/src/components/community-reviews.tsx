@@ -26,6 +26,7 @@ export function CommunityReviews() {
   const [rating, setRating] = useState(0);
   const [comments, setComments] = useState("");
   const [submitting, setSubmitting] = useState(false);
+  const [showAllReviews, setShowAllReviews] = useState(false);
   const { toast } = useToast();
 
   useEffect(() => {
@@ -142,7 +143,7 @@ export function CommunityReviews() {
               <p className="text-sm text-slate-400 mt-1">Check back later for new submissions!</p>
             </div>
           ) : (
-            pendingReviews.slice(0, 3).map((review) => (
+            (showAllReviews ? pendingReviews : pendingReviews.slice(0, 3)).map((review) => (
               <div key={review.id} className="border border-slate-200 rounded-lg p-4">
                 <div className="flex items-center space-x-3 mb-2">
                   <img 
@@ -201,8 +202,9 @@ export function CommunityReviews() {
           <Button
             variant="ghost"
             className="w-full mt-4 text-primary hover:bg-primary/5"
+            onClick={() => setShowAllReviews(!showAllReviews)}
           >
-            View All Reviews
+            {showAllReviews ? 'Show Less' : 'View All Reviews'}
           </Button>
         )}
       </CardContent>
