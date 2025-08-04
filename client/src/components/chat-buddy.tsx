@@ -156,11 +156,13 @@ export function ChatBuddy() {
 
       recognition.onend = () => {
         setIsListening(false);
-        // If in voice call mode and not manually stopped, restart listening
+        // If in voice call mode and not manually stopped, restart listening after a short pause
         if (isInVoiceCall && !isSpeaking) {
           setTimeout(() => {
-            startContinuousListening();
-          }, 1000);
+            if (isInVoiceCall && !isListening && !isSpeaking) {
+              startContinuousListening();
+            }
+          }, 2000);
         }
       };
 
@@ -277,7 +279,7 @@ export function ChatBuddy() {
     }
   };
 
-  const startVoiceCall = () => {
+  const startVoiceCall = async () => {
     setIsInVoiceCall(true);
     setVoiceCallActive(true);
     
@@ -289,12 +291,22 @@ export function ChatBuddy() {
     };
     setMessages(prev => [...prev, callStartMessage]);
 
-    // Start continuous listening
-    startContinuousListening();
+    // AI greets user immediately when call starts
+    const greetingMessage = "Hello! I'm your AI English tutor. I'm ready to have a voice conversation with you. What would you like to talk about today?";
+    
+    const aiGreeting: Message = {
+      sender: 'ai',
+      content: `🔊 ${greetingMessage}`,
+      timestamp: new Date()
+    };
+    setMessages(prev => [...prev, aiGreeting]);
+
+    // Speak the greeting immediately
+    speakResponse(greetingMessage);
 
     toast({
       title: "Voice Call Started",
-      description: "Speak naturally - AI will respond with voice",
+      description: "AI is greeting you - speak when ready",
     });
   };
 
@@ -326,22 +338,39 @@ export function ChatBuddy() {
   };
 
   const startContinuousListening = () => {
-    if (recognition && isInVoiceCall && !isListening) {
+    if (recognition && isInVoiceCall && !isListening && !isSpeaking) {
       try {
+        console.log('Starting continuous listening...');
         recognition.start();
       } catch (error) {
         console.warn('Speech recognition could not start:', error);
+        
+        // If recognition fails, try again after a short delay
+        if (error.toString().includes('already started')) {
+          console.log('Recognition already started, waiting...');
+          return;
+        }
+        
         toast({
           title: "Voice Input Issue",
           description: "Please allow microphone access to use voice features.",
           variant: "destructive",
         });
+        
+        // Try again after a delay
+        setTimeout(() => {
+          if (isInVoiceCall && !isListening) {
+            startContinuousListening();
+          }
+        }, 2000);
       }
     }
   };
 
   const handleVoiceMessage = async (transcript: string) => {
     if (!transcript.trim()) return;
+
+    console.log('Voice message received:', transcript);
 
     const userMessage: Message = {
       sender: 'user',
@@ -353,13 +382,15 @@ export function ChatBuddy() {
     setIsLoading(true);
 
     try {
+      console.log('Sending voice message to AI...');
       const response = await authenticatedRequest('POST', '/api/chat/message', {
         message: transcript,
         sessionId,
-        context: "Live voice conversation - respond naturally for voice chat"
+        context: "Live voice conversation - respond naturally for voice chat, keep responses short and conversational"
       });
 
       const data = await response.json();
+      console.log('AI response received:', data.response);
       
       const aiMessage: Message = {
         sender: 'ai',
@@ -374,9 +405,8 @@ export function ChatBuddy() {
       }
 
       // Speak the response immediately
+      console.log('Speaking AI response...');
       speakResponse(data.response);
-
-      // Continue listening after AI finishes speaking will be handled by onend event
 
     } catch (error) {
       console.error('Failed to send voice message:', error);
@@ -385,6 +415,13 @@ export function ChatBuddy() {
         description: "Couldn't process your voice message. Please try again.",
         variant: "destructive",
       });
+      
+      // Try to restart listening even after error
+      setTimeout(() => {
+        if (isInVoiceCall) {
+          startContinuousListening();
+        }
+      }, 2000);
     } finally {
       setIsLoading(false);
     }
@@ -392,6 +429,7 @@ export function ChatBuddy() {
 
   const speakResponse = (text: string) => {
     if ('speechSynthesis' in window) {
+      console.log('Starting to speak:', text);
       setIsSpeaking(true);
       
       // Cancel any ongoing speech
@@ -402,21 +440,43 @@ export function ChatBuddy() {
       utterance.pitch = 1;
       utterance.volume = 0.8;
       
+      utterance.onstart = () => {
+        console.log('Speech started');
+        setIsSpeaking(true);
+      };
+      
       utterance.onend = () => {
+        console.log('Speech ended, preparing to listen again');
         setIsSpeaking(false);
         // Auto-start listening again if in voice call mode
+        setTimeout(() => {
+          if (isInVoiceCall && !isListening) {
+            console.log('Restarting listening after speech...');
+            startContinuousListening();
+          }
+        }, 1000);
+      };
+      
+      utterance.onerror = (event) => {
+        console.error('Speech synthesis error:', event);
+        setIsSpeaking(false);
+        // Still try to continue listening
         setTimeout(() => {
           if (isInVoiceCall) {
             startContinuousListening();
           }
-        }, 500);
-      };
-      
-      utterance.onerror = () => {
-        setIsSpeaking(false);
+        }, 1000);
       };
       
       speechSynthesis.speak(utterance);
+    } else {
+      console.warn('Speech synthesis not available');
+      // If speech synthesis is not available, just continue listening
+      setTimeout(() => {
+        if (isInVoiceCall) {
+          startContinuousListening();
+        }
+      }, 1000);
     }
   };
 
