@@ -239,6 +239,22 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  app.post("/api/chat/save-session", authenticateToken, async (req: any, res) => {
+    try {
+      const chatData = insertChatSessionSchema.parse({
+        userId: req.user.userId,
+        messages: req.body.messages,
+        context: req.body.context
+      });
+      
+      const session = await storage.createChatSession(chatData);
+      res.json({ success: true, sessionId: session.id });
+    } catch (error) {
+      console.error('Failed to save chat session:', error);
+      res.status(500).json({ message: "Failed to save chat session", error: (error as Error).message });
+    }
+  });
+
   // Community/Peer review routes
   app.get("/api/community/pending-reviews", authenticateToken, async (req, res) => {
     try {

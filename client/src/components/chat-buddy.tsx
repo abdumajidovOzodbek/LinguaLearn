@@ -96,6 +96,28 @@ export function ChatBuddy() {
   const inputRef = useRef<HTMLInputElement>(null);
   const { toast } = useToast();
 
+  // Save chat session to database
+  const saveChatSession = async () => {
+    if (messages.length === 0) return;
+
+    try {
+      const response = await authenticatedRequest('POST', '/api/chat/save-session', {
+        messages: messages.map(msg => ({
+          sender: msg.sender,
+          content: msg.content,
+          timestamp: msg.timestamp.toISOString()
+        })),
+        context: isInVoiceCall ? "Voice conversation" : "Text conversation"
+      });
+
+      if (response.ok) {
+        console.log('Chat session saved successfully');
+      }
+    } catch (error) {
+      console.error('Failed to save chat session:', error);
+    }
+  };
+
   useEffect(() => {
     // Initialize with a welcome message
     setMessages([{
@@ -335,15 +357,26 @@ export function ChatBuddy() {
   };
 
   const endVoiceCall = () => {
+    console.log('Ending voice call...');
+    
+    // Stop all voice activities immediately
     setIsInVoiceCall(false);
     setVoiceCallActive(false);
     setIsListening(false);
+    setManualListening(false);
+    setIsSpeaking(false);
     
+    // Stop speech recognition
     if (recognition) {
-      recognition.stop();
+      try {
+        recognition.stop();
+        recognition.abort(); // Force stop
+      } catch (error) {
+        console.log('Recognition already stopped');
+      }
     }
 
-    // Stop any ongoing speech
+    // Stop any ongoing speech synthesis
     if ('speechSynthesis' in window) {
       speechSynthesis.cancel();
     }
@@ -355,9 +388,12 @@ export function ChatBuddy() {
     };
     setMessages(prev => [...prev, callEndMessage]);
 
+    // Save chat session to database
+    saveChatSession();
+
     toast({
       title: "Voice Call Ended",
-      description: "Back to regular chat mode",
+      description: "Chat history saved automatically",
     });
   };
 
@@ -490,6 +526,11 @@ export function ChatBuddy() {
   };
 
   const startNewConversation = () => {
+    // Save current session before starting new one
+    if (messages.length > 1) {
+      saveChatSession();
+    }
+    
     setMessages([{
       sender: 'ai',
       content: "Let's start a new conversation! What would you like to practice today?",
