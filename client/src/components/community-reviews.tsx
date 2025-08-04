@@ -16,6 +16,7 @@ interface PendingReview {
   transcript?: string;
   createdAt: Date;
   type: 'writing' | 'speaking';
+  username?: string;
 }
 
 export function CommunityReviews() {
@@ -44,7 +45,8 @@ export function CommunityReviews() {
         userId: review.userId,
         content: review.content || review.transcript,
         type: review.content ? 'writing' : 'speaking',
-        createdAt: new Date(review.createdAt)
+        createdAt: new Date(review.createdAt),
+        username: review.username || 'Anonymous User'
       }));
       
       setPendingReviews(transformedReviews);
@@ -64,10 +66,10 @@ export function CommunityReviews() {
   };
 
   const submitReview = async () => {
-    if (!selectedReview || rating === 0) {
+    if (!selectedReview || rating === 0 || !comments.trim()) {
       toast({
         title: "Invalid Review",
-        description: "Please provide a rating and comments.",
+        description: "Please provide both a rating and comments.",
         variant: "destructive",
       });
       return;
@@ -75,12 +77,16 @@ export function CommunityReviews() {
 
     setSubmitting(true);
     try {
-      await authenticatedRequest('POST', '/api/community/review', {
+      const response = await authenticatedRequest('POST', '/api/community/review', {
         targetId: selectedReview.id,
         targetType: selectedReview.type,
         rating,
         comments,
       });
+
+      if (!response.ok) {
+        throw new Error('Failed to submit review');
+      }
 
       toast({
         title: "Review Submitted",
@@ -89,11 +95,14 @@ export function CommunityReviews() {
 
       setReviewModal(false);
       setSelectedReview(null);
+      setRating(0);
+      setComments("");
       
       // Remove the reviewed item from the list
       setPendingReviews(prev => prev.filter(r => r.id !== selectedReview.id));
       
     } catch (error) {
+      console.error('Review submission error:', error);
       toast({
         title: "Review Failed",
         description: "Could not submit review. Please try again.",
@@ -146,15 +155,13 @@ export function CommunityReviews() {
             (showAllReviews ? pendingReviews : pendingReviews.slice(0, 3)).map((review) => (
               <div key={review.id} className="border border-slate-200 rounded-lg p-4">
                 <div className="flex items-center space-x-3 mb-2">
-                  <img 
-                    src="https://images.unsplash.com/photo-1472099645785-5658abf4ff4e?ixlib=rb-4.0.3&ixid=MnwxMjA3fDB8MHxwaG90by1wYWdlfHx8fGVufDB8fHx8&auto=format&fit=crop&w=100&h=100" 
-                    alt="User profile" 
-                    className="w-8 h-8 rounded-full" 
-                  />
+                  <div className="w-8 h-8 rounded-full bg-gradient-to-r from-blue-500 to-purple-600 flex items-center justify-center text-white text-sm font-medium">
+                    {(review.username || 'A').charAt(0).toUpperCase()}
+                  </div>
                   <div>
-                    <p className="text-sm font-medium text-slate-900">Anonymous User</p>
+                    <p className="text-sm font-medium text-slate-900">{review.username || 'Anonymous User'}</p>
                     <p className="text-xs text-slate-500">
-                      Level {Math.floor(Math.random() * 10) + 1} • {review.type === 'writing' ? 'Writing' : 'Speaking'}
+                      {review.type === 'writing' ? 'Writing Sample' : 'Speaking Practice'}
                     </p>
                   </div>
                 </div>
@@ -172,7 +179,7 @@ export function CommunityReviews() {
                 
                 <div className="flex justify-between items-center">
                   <span className="text-xs text-slate-500">
-                    {Math.floor(Math.random() * 24)} hours ago
+                    {new Date(review.createdAt).toLocaleDateString()} at {new Date(review.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
                   </span>
                   <Button
                     variant="ghost"

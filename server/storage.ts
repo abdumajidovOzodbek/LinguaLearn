@@ -424,7 +424,7 @@ English has 44 distinct sounds (phonemes) that combine to form words.
     };
 
     await this.db.collection('writingSamples').insertOne(sample);
-    
+
     // Award XP points for writing completion
     await this.updateUserPoints(data.userId, 25);
 
@@ -472,7 +472,7 @@ English has 44 distinct sounds (phonemes) that combine to form words.
     };
 
     await this.db.collection('voiceAnalyses').insertOne(analysis);
-    
+
     // Award XP points for speaking completion
     await this.updateUserPoints(data.userId, 30);
 
@@ -518,7 +518,7 @@ English has 44 distinct sounds (phonemes) that combine to form words.
     };
 
     await this.db.collection('chatSessions').insertOne(session);
-    
+
     // Award XP points for chat interaction (smaller amount)
     await this.updateUserPoints(data.userId, 10);
 
@@ -571,9 +571,35 @@ English has 44 distinct sounds (phonemes) that combine to form words.
   async getPendingReviews(limit: number = 10): Promise<any[]> {
     if (!this.db) throw new Error('Database not connected');
 
-    // Get writing samples and voice analyses that haven't been reviewed yet
-    const writingSamples = await this.db.collection('writingSamples').find().limit(limit / 2).toArray();
-    const voiceAnalyses = await this.db.collection('voiceAnalyses').find().limit(limit / 2).toArray();
+    // Get recent writing samples with user information
+    const writingSamples = await this.db.collection('writingSamples')
+      .aggregate([
+        { $limit: Math.floor(limit / 2) },
+        {
+          $lookup: {
+            from: 'users',
+            localField: 'userId',
+            foreignField: '_id',
+            as: 'user'
+          }
+        },
+        { $unwind: { path: '$user', preserveNullAndEmptyArrays: true } }
+      ]).toArray();
+
+    // Get recent voice analyses with user information
+    const voiceAnalyses = await this.db.collection('voiceAnalyses')
+      .aggregate([
+        { $limit: Math.floor(limit / 2) },
+        {
+          $lookup: {
+            from: 'users',
+            localField: 'userId',
+            foreignField: '_id',
+            as: 'user'
+          }
+        },
+        { $unwind: { path: '$user', preserveNullAndEmptyArrays: true } }
+      ]).toArray();
 
     const reviews = [
       ...writingSamples.map(sample => ({
@@ -581,14 +607,16 @@ English has 44 distinct sounds (phonemes) that combine to form words.
         userId: sample.userId,
         content: sample.content,
         type: 'writing',
-        createdAt: sample.createdAt
+        createdAt: sample.createdAt,
+        username: sample.user?.username || 'Anonymous User'
       })),
       ...voiceAnalyses.map(analysis => ({
         id: analysis._id.toString(),
         userId: analysis.userId,
         transcript: analysis.transcript,
         type: 'speaking',
-        createdAt: analysis.createdAt
+        createdAt: analysis.createdAt,
+        username: sample.user?.username || 'Anonymous User'
       }))
     ];
 
