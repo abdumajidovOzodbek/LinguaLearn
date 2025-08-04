@@ -156,19 +156,33 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.get("/api/writing/timer/status", authenticateToken, async (req: any, res) => {
     try {
       const timer = await storage.getWritingTimer(req.user.userId);
-      if (!timer) {
+      if (!timer || !timer.isActive) {
         return res.json({ hasActiveTimer: false });
       }
 
+      // Use server time to calculate precise remaining time
       const now = new Date();
       const timeRemaining = Math.max(0, Math.floor((timer.endTime.getTime() - now.getTime()) / 1000));
       
+      // If time is up, automatically deactivate the timer
+      if (timeRemaining <= 0) {
+        await storage.clearWritingTimer(req.user.userId);
+        return res.json({
+          hasActiveTimer: false,
+          timeRemaining: 0,
+          topic: timer.topic,
+          startTime: timer.startTime,
+          endTime: timer.endTime
+        });
+      }
+      
       res.json({
-        hasActiveTimer: timer.isActive && timeRemaining > 0,
+        hasActiveTimer: true,
         timeRemaining,
         topic: timer.topic,
         startTime: timer.startTime,
-        endTime: timer.endTime
+        endTime: timer.endTime,
+        serverTime: now.toISOString() // Include server time for debugging
       });
     } catch (error) {
       res.status(500).json({ message: "Failed to get timer status", error: (error as Error).message });

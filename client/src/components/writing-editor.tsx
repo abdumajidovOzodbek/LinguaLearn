@@ -278,24 +278,42 @@ export function WritingEditor() {
     }
   };
 
-  // Timer countdown effect
+  // Timer countdown effect - sync with server every second
   useEffect(() => {
     let interval: NodeJS.Timeout | null = null;
     
     if (isTimerActive && timeRemaining !== null && timeRemaining > 0) {
-      interval = setInterval(() => {
-        setTimeRemaining(prev => {
-          if (prev === null || prev <= 1) {
+      interval = setInterval(async () => {
+        try {
+          // Get fresh timer status from server every second to prevent drift
+          const response = await authenticatedRequest('GET', '/api/writing/timer/status');
+          const timerStatus = await response.json();
+          
+          if (!timerStatus.hasActiveTimer || timerStatus.timeRemaining <= 0) {
             setIsTimerActive(false);
-            stopTimerOnBackend(); // Clear timer from backend
+            setTimeRemaining(0);
             toast({
               title: "Time's Up!",
               description: "Your writing time has ended. You can still continue writing or submit for analysis.",
             });
-            return 0;
+          } else {
+            setTimeRemaining(timerStatus.timeRemaining);
           }
-          return prev - 1;
-        });
+        } catch (error) {
+          console.error('Failed to sync timer:', error);
+          // Fallback to local countdown if server sync fails
+          setTimeRemaining(prev => {
+            if (prev === null || prev <= 1) {
+              setIsTimerActive(false);
+              toast({
+                title: "Time's Up!",
+                description: "Your writing time has ended. You can still continue writing or submit for analysis.",
+              });
+              return 0;
+            }
+            return prev - 1;
+          });
+        }
       }, 1000);
     }
 
@@ -327,7 +345,7 @@ export function WritingEditor() {
       const response = await authenticatedRequest('GET', '/api/writing/timer/status');
       const timerStatus = await response.json();
       
-      if (timerStatus.hasActiveTimer) {
+      if (timerStatus.hasActiveTimer && timerStatus.timeRemaining > 0) {
         setTimeRemaining(timerStatus.timeRemaining);
         setIsTimerActive(true);
         setTimerStarted(true);
@@ -341,6 +359,12 @@ export function WritingEditor() {
             console.error('Failed to parse timer topic:', error);
           }
         }
+      } else if (timerStatus.hasActiveTimer && timerStatus.timeRemaining <= 0) {
+        // Timer expired
+        setTimeRemaining(0);
+        setIsTimerActive(false);
+        setTimerStarted(true);
+        await stopTimerOnBackend();
       }
     } catch (error) {
       console.error('Failed to check timer status:', error);
