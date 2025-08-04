@@ -4,7 +4,7 @@ import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { authenticatedRequest } from "@/lib/auth";
+import { authenticatedRequest, authService } from "@/lib/auth";
 import { useToast } from "@/hooks/use-toast";
 import { AlertTriangle, Lightbulb, Star, FileText, CheckCircle } from "lucide-react";
 
@@ -43,36 +43,189 @@ export function WritingEditor() {
   const [showAllSuggestions, setShowAllSuggestions] = useState(false);
   const [expandedReviews, setExpandedReviews] = useState<Set<string>>(new Set());
 
-  const prompts = [
-    "Describe your ideal weekend and explain why these activities make you happy.",
-    "Write about a memorable trip you took and what made it special.",
-    "Discuss the advantages and disadvantages of remote work.",
-    "Describe your favorite book or movie and explain why you recommend it.",
-    "Write about a skill you would like to learn and why it interests you.",
-    "Explain how technology has changed daily life in the past decade.",
-    "Describe your hometown and what makes it unique.",
-    "Write about a person who has influenced your life significantly.",
-    "Discuss the importance of environmental protection in modern society.",
-    "Describe your dream job and the steps you would take to achieve it.",
-    "Write about a cultural tradition from your country that you value.",
-    "Explain the benefits and challenges of learning a second language.",
-    "Describe a problem in your community and propose a solution.",
-    "Write about your favorite season and the activities you enjoy during it.",
-    "Discuss the role of social media in modern communication.",
-    "Describe a goal you have achieved and the challenges you overcame.",
-    "Write about the importance of friendship in your life.",
-    "Explain how food brings people together in your culture.",
-    "Describe a historical event that interests you and why.",
-    "Write about the balance between work and personal life."
-  ];
+  const promptsByLevel = {
+    1: {
+      level: "Beginner",
+      timeLimit: "20 minutes",
+      wordCount: "100-150 words",
+      prompts: [
+        {
+          topic: "My Daily Routine",
+          instruction: "Write about your typical day from morning to evening.",
+          guidance: "Include what time you wake up, what you eat, your work or studies, and evening activities."
+        },
+        {
+          topic: "My Family",
+          instruction: "Describe your family members and what makes them special.",
+          guidance: "Write about how many people are in your family, their ages, jobs, and personalities."
+        },
+        {
+          topic: "My Favorite Food",
+          instruction: "Write about a dish you love to eat and why you enjoy it.",
+          guidance: "Describe how it tastes, when you eat it, and any special memories connected to it."
+        },
+        {
+          topic: "My Hometown",
+          instruction: "Describe the place where you grew up.",
+          guidance: "Include information about the size, weather, interesting places, and what you like about it."
+        },
+        {
+          topic: "A Special Holiday",
+          instruction: "Write about your favorite holiday or celebration.",
+          guidance: "Explain when it happens, how people celebrate it, and why it's important to you."
+        }
+      ]
+    },
+    2: {
+      level: "Elementary",
+      timeLimit: "25 minutes", 
+      wordCount: "150-200 words",
+      prompts: [
+        {
+          topic: "Learning English",
+          instruction: "Explain why you are learning English and how it will help you.",
+          guidance: "Discuss your goals, challenges you face, and methods you use to improve."
+        },
+        {
+          topic: "Technology in Daily Life",
+          instruction: "Describe how you use technology in your everyday activities.",
+          guidance: "Include examples of devices you use, apps you find helpful, and how technology has changed your life."
+        },
+        {
+          topic: "My Future Plans",
+          instruction: "Write about your goals for the next five years.",
+          guidance: "Include career aspirations, places you want to visit, skills you want to develop."
+        },
+        {
+          topic: "Healthy Living",
+          instruction: "Describe what you do to stay healthy and fit.",
+          guidance: "Include exercise routines, eating habits, sleep patterns, and stress management."
+        },
+        {
+          topic: "Transportation in Your City",
+          instruction: "Compare different ways people travel in your area.",
+          guidance: "Discuss public transport, cars, walking, cycling, and which methods you prefer and why."
+        }
+      ]
+    },
+    3: {
+      level: "Intermediate",
+      timeLimit: "30 minutes",
+      wordCount: "200-250 words", 
+      prompts: [
+        {
+          topic: "Work-Life Balance",
+          instruction: "Some people work long hours while others prefer shorter working days. Discuss both views and give your opinion.",
+          guidance: "Present arguments for both sides, use examples, and clearly state your position with reasons."
+        },
+        {
+          topic: "Online vs Traditional Shopping",
+          instruction: "Compare the advantages and disadvantages of shopping online versus shopping in physical stores.",
+          guidance: "Consider factors like convenience, price, quality, social interaction, and environmental impact."
+        },
+        {
+          topic: "Social Media Impact",
+          instruction: "Social media has changed how people communicate. Discuss the positive and negative effects of this change.",
+          guidance: "Include examples of how social media helps and harms communication, relationships, and society."
+        },
+        {
+          topic: "Education and Success",
+          instruction: "Some believe formal education is the key to success, while others think experience is more important. What is your view?",
+          guidance: "Present both perspectives with examples, then give your opinion with supporting reasons."
+        },
+        {
+          topic: "Environmental Responsibility",
+          instruction: "Individuals can make a difference in protecting the environment. To what extent do you agree?",
+          guidance: "Discuss personal actions people can take, their effectiveness, and whether individual efforts are sufficient."
+        }
+      ]
+    },
+    4: {
+      level: "Upper-Intermediate",
+      timeLimit: "35 minutes",
+      wordCount: "250-300 words",
+      prompts: [
+        {
+          topic: "University Education Value",
+          instruction: "Some people think having a university degree is the best way to secure a good job. However, others believe skills and experience are more important. Discuss both sides and give your opinion.",
+          guidance: "Analyze the benefits of formal education versus practical experience. Include relevant examples from your knowledge or experience. Write at least 250 words."
+        },
+        {
+          topic: "Cultural Preservation vs Modernization", 
+          instruction: "Many traditional cultures are being lost as countries modernize. Should governments prioritize preserving traditional culture or embracing modern development?",
+          guidance: "Consider the value of cultural heritage versus economic progress. Discuss both viewpoints and provide your reasoned conclusion."
+        },
+        {
+          topic: "Artificial Intelligence in the Workplace",
+          instruction: "AI technology is increasingly replacing human workers in various industries. Discuss the advantages and disadvantages of this trend.",
+          guidance: "Examine both the benefits and drawbacks of AI automation. Consider economic, social, and ethical implications."
+        },
+        {
+          topic: "Global vs Local Business",
+          instruction: "Large international companies are replacing small local businesses. Is this a positive or negative development?",
+          guidance: "Evaluate the impact on communities, economy, employment, and consumer choice. Present a balanced argument."
+        },
+        {
+          topic: "Digital Privacy Rights",
+          instruction: "In the digital age, personal privacy is becoming increasingly difficult to maintain. What are the causes and what measures can be taken?",
+          guidance: "Identify reasons for privacy loss and propose realistic solutions at individual, corporate, and governmental levels."
+        }
+      ]
+    },
+    5: {
+      level: "Advanced",
+      timeLimit: "40 minutes",
+      wordCount: "300+ words",
+      prompts: [
+        {
+          topic: "Economic Inequality Solutions",
+          instruction: "The gap between rich and poor is widening in many countries. What are the causes of this trend and what measures could address this issue?",
+          guidance: "Analyze multiple causes of inequality and evaluate potential solutions. Consider social, political, and economic factors with sophisticated reasoning."
+        },
+        {
+          topic: "Climate Change Responsibility",
+          instruction: "Some argue that developed countries should bear the primary responsibility for addressing climate change, while others believe all nations should contribute equally. Critically evaluate both positions.",
+          guidance: "Examine historical responsibility, current capabilities, and fair distribution of climate action. Present nuanced arguments with global perspective."
+        },
+        {
+          topic: "Technological Dependence",
+          instruction: "Society's increasing dependence on technology is fundamentally changing human behavior and relationships. Assess whether this transformation is predominantly beneficial or detrimental.",
+          guidance: "Analyze complex social, psychological, and cultural implications. Use sophisticated vocabulary and varied sentence structures."
+        },
+        {
+          topic: "Democratic Governance Challenges",
+          instruction: "Traditional democratic institutions face unprecedented challenges in the 21st century. What are these challenges and how might democratic systems adapt?",
+          guidance: "Identify modern threats to democracy and propose institutional reforms. Demonstrate deep understanding of political and social dynamics."
+        },
+        {
+          topic: "Globalization and Cultural Identity",
+          instruction: "Globalization has led to both cultural homogenization and cultural resistance movements. Analyze this paradox and its implications for future society.",
+          guidance: "Explore the tension between global integration and local identity. Consider economic, cultural, and political dimensions with critical analysis."
+        }
+      ]
+    }
+  };
   
-  const [currentPrompt, setCurrentPrompt] = useState(prompts[Math.floor(Math.random() * prompts.length)]);
+  const user = authService.getUser();
+  
+  const getUserLevel = () => {
+    if (!user) return 1;
+    return Math.min(Math.max(user.level, 1), 5); // Ensure level is between 1-5
+  };
+
+  const [currentPrompt, setCurrentPrompt] = useState(() => {
+    const userLevel = getUserLevel();
+    const levelPrompts = promptsByLevel[userLevel as keyof typeof promptsByLevel].prompts;
+    return levelPrompts[Math.floor(Math.random() * levelPrompts.length)];
+  });
   
   const getNewPrompt = () => {
+    const userLevel = getUserLevel();
+    const levelPrompts = promptsByLevel[userLevel as keyof typeof promptsByLevel].prompts;
     let newPrompt;
     do {
-      newPrompt = prompts[Math.floor(Math.random() * prompts.length)];
-    } while (newPrompt === currentPrompt && prompts.length > 1);
+      newPrompt = levelPrompts[Math.floor(Math.random() * levelPrompts.length)];
+    } while (newPrompt === currentPrompt && levelPrompts.length > 1);
     setCurrentPrompt(newPrompt);
   };
 
@@ -95,7 +248,7 @@ export function WritingEditor() {
     try {
       const response = await authenticatedRequest('POST', '/api/writing/analyze', {
         content: text,
-        prompt: prompt
+        prompt: currentPrompt.topic
       });
       const result = await response.json();
       setFeedback(result.feedback);
@@ -140,7 +293,7 @@ export function WritingEditor() {
     try {
       const response = await authenticatedRequest('POST', '/api/writing/submit', {
         content: text,
-        prompt: prompt
+        prompt: currentPrompt.topic
       });
 
       const result = await response.json();
@@ -223,18 +376,41 @@ export function WritingEditor() {
 
               <div className="mb-4">
                 <div className="bg-slate-50 rounded-lg p-4 mb-4">
-                  <div className="flex justify-between items-start mb-2">
-                    <h4 className="font-medium text-slate-900">Writing Prompt:</h4>
+                  <div className="flex justify-between items-start mb-3">
+                    <div className="flex items-center space-x-3">
+                      <h4 className="font-medium text-slate-900">Writing Task</h4>
+                      <Badge variant="outline" className="text-xs">
+                        {promptsByLevel[getUserLevel() as keyof typeof promptsByLevel].level} Level
+                      </Badge>
+                    </div>
                     <Button
                       variant="ghost"
                       size="sm"
                       onClick={getNewPrompt}
                       className="text-xs text-indigo-600 hover:text-indigo-800"
                     >
-                      New Prompt
+                      New Topic
                     </Button>
                   </div>
-                  <p className="text-slate-700">{currentPrompt}</p>
+                  
+                  <div className="space-y-3">
+                    <div className="flex items-center space-x-4 text-sm text-slate-600">
+                      <span>⏱️ {promptsByLevel[getUserLevel() as keyof typeof promptsByLevel].timeLimit}</span>
+                      <span>📝 {promptsByLevel[getUserLevel() as keyof typeof promptsByLevel].wordCount}</span>
+                    </div>
+                    
+                    <div className="border-l-4 border-indigo-500 pl-4">
+                      <h5 className="font-semibold text-slate-900 mb-1">{currentPrompt.topic}</h5>
+                      <p className="text-slate-700 mb-2">{currentPrompt.instruction}</p>
+                      <p className="text-sm text-slate-600 italic">{currentPrompt.guidance}</p>
+                    </div>
+                    
+                    {getUserLevel() >= 3 && (
+                      <div className="text-sm text-slate-600 mt-2">
+                        <strong>Task Requirements:</strong> Give reasons for your answer and include any relevant examples from your knowledge or experience.
+                      </div>
+                    )}
+                  </div>
                 </div>
               </div>
 
