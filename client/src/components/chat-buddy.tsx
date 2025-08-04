@@ -105,6 +105,7 @@ export function ChatBuddy() {
 
     // Initialize speech recognition
     if ('webkitSpeechRecognition' in window || 'SpeechRecognition' in window) {
+      console.log('Speech Recognition API detected, initializing...');
       const SpeechRecognitionClass = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
       const recognition = new SpeechRecognitionClass() as SpeechRecognition;
       
@@ -113,6 +114,7 @@ export function ChatBuddy() {
       recognition.lang = 'en-US';
 
       recognition.onstart = () => {
+        console.log('Speech recognition started');
         setIsListening(true);
       };
 
@@ -122,9 +124,12 @@ export function ChatBuddy() {
           .map((result: SpeechRecognitionAlternative) => result.transcript)
           .join('');
 
+        console.log('Speech recognition result:', transcript, 'Final:', event.results[0].isFinal);
+
         if (event.results[0].isFinal) {
           if (isInVoiceCall) {
             // In voice call mode, auto-send the message
+            console.log('Processing voice message in call mode:', transcript);
             handleVoiceMessage(transcript);
           } else {
             setCurrentMessage(transcript);
@@ -167,6 +172,14 @@ export function ChatBuddy() {
       };
 
       setRecognition(recognition);
+      console.log('Speech recognition initialized successfully');
+    } else {
+      console.warn('Speech Recognition API not available in this browser');
+      toast({
+        title: "Voice Features Unavailable",
+        description: "Speech recognition is not supported in this browser. Please use Chrome, Safari, or Edge.",
+        variant: "destructive",
+      });
     }
   }, [isInVoiceCall, isSpeaking]);
 
@@ -280,34 +293,51 @@ export function ChatBuddy() {
   };
 
   const startVoiceCall = async () => {
-    setIsInVoiceCall(true);
-    setVoiceCallActive(true);
-    
-    // Add voice call start message
-    const callStartMessage: Message = {
-      sender: 'ai',
-      content: "🎙️ Voice call started! I can hear you now. Speak naturally and I'll respond with voice.",
-      timestamp: new Date()
-    };
-    setMessages(prev => [...prev, callStartMessage]);
+    // First check if we have microphone access
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      // Close the stream immediately since we only needed permission
+      stream.getTracks().forEach(track => track.stop());
+      
+      console.log('Microphone access granted');
+      
+      setIsInVoiceCall(true);
+      setVoiceCallActive(true);
+      
+      // Add voice call start message
+      const callStartMessage: Message = {
+        sender: 'ai',
+        content: "🎙️ Voice call started! I can hear you now. Speak naturally and I'll respond with voice.",
+        timestamp: new Date()
+      };
+      setMessages(prev => [...prev, callStartMessage]);
 
-    // AI greets user immediately when call starts
-    const greetingMessage = "Hello! I'm your AI English tutor. I'm ready to have a voice conversation with you. What would you like to talk about today?";
-    
-    const aiGreeting: Message = {
-      sender: 'ai',
-      content: `🔊 ${greetingMessage}`,
-      timestamp: new Date()
-    };
-    setMessages(prev => [...prev, aiGreeting]);
+      // AI greets user immediately when call starts
+      const greetingMessage = "Hello! I'm your AI English tutor. I'm ready to have a voice conversation with you. What would you like to talk about today?";
+      
+      const aiGreeting: Message = {
+        sender: 'ai',
+        content: `🔊 ${greetingMessage}`,
+        timestamp: new Date()
+      };
+      setMessages(prev => [...prev, aiGreeting]);
 
-    // Speak the greeting immediately
-    speakResponse(greetingMessage);
+      // Speak the greeting immediately
+      speakResponse(greetingMessage);
 
-    toast({
-      title: "Voice Call Started",
-      description: "AI is greeting you - speak when ready",
-    });
+      toast({
+        title: "Voice Call Started",
+        description: "AI is greeting you - speak when ready",
+      });
+      
+    } catch (error) {
+      console.error('Microphone access denied:', error);
+      toast({
+        title: "Microphone Access Required",
+        description: "Please allow microphone access to use voice call features. Click the microphone icon in your browser's address bar.",
+        variant: "destructive",
+      });
+    }
   };
 
   const endVoiceCall = () => {
@@ -342,11 +372,11 @@ export function ChatBuddy() {
       try {
         console.log('Starting continuous listening...');
         recognition.start();
-      } catch (error) {
+      } catch (error: unknown) {
         console.warn('Speech recognition could not start:', error);
         
         // If recognition fails, try again after a short delay
-        if (error.toString().includes('already started')) {
+        if ((error as Error).toString().includes('already started')) {
           console.log('Recognition already started, waiting...');
           return;
         }
