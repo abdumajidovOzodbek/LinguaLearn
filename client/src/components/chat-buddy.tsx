@@ -8,6 +8,71 @@ import { authenticatedRequest } from "@/lib/auth";
 import { useToast } from "@/hooks/use-toast";
 import { MessageCircle, Send, Bot, User, Mic, MicOff, Phone, PhoneOff } from "lucide-react";
 
+// TypeScript declarations for Speech Recognition API
+declare global {
+  interface Window {
+    SpeechRecognition: typeof SpeechRecognition;
+    webkitSpeechRecognition: typeof SpeechRecognition;
+  }
+}
+
+interface SpeechRecognitionEvent extends Event {
+  readonly resultIndex: number;
+  readonly results: SpeechRecognitionResultList;
+}
+
+interface SpeechRecognitionResultList {
+  readonly length: number;
+  item(index: number): SpeechRecognitionResult;
+  [index: number]: SpeechRecognitionResult;
+}
+
+interface SpeechRecognitionResult {
+  readonly length: number;
+  readonly isFinal: boolean;
+  item(index: number): SpeechRecognitionAlternative;
+  [index: number]: SpeechRecognitionAlternative;
+}
+
+interface SpeechRecognitionAlternative {
+  readonly transcript: string;
+  readonly confidence: number;
+}
+
+interface SpeechGrammarList {
+  readonly length: number;
+  item(index: number): any;
+  [index: number]: any;
+}
+
+interface SpeechRecognition extends EventTarget {
+  continuous: boolean;
+  grammars: SpeechGrammarList;
+  interimResults: boolean;
+  lang: string;
+  maxAlternatives: number;
+  serviceURI: string;
+  start(): void;
+  stop(): void;
+  abort(): void;
+  onaudiostart: ((this: SpeechRecognition, ev: Event) => any) | null;
+  onaudioend: ((this: SpeechRecognition, ev: Event) => any) | null;
+  onend: ((this: SpeechRecognition, ev: Event) => any) | null;
+  onerror: ((this: SpeechRecognition, ev: Event) => any) | null;
+  onnomatch: ((this: SpeechRecognition, ev: SpeechRecognitionEvent) => any) | null;
+  onresult: ((this: SpeechRecognition, ev: SpeechRecognitionEvent) => any) | null;
+  onsoundstart: ((this: SpeechRecognition, ev: Event) => any) | null;
+  onsoundend: ((this: SpeechRecognition, ev: Event) => any) | null;
+  onspeechstart: ((this: SpeechRecognition, ev: Event) => any) | null;
+  onspeechend: ((this: SpeechRecognition, ev: Event) => any) | null;
+  onstart: ((this: SpeechRecognition, ev: Event) => any) | null;
+}
+
+declare var SpeechRecognition: {
+  prototype: SpeechRecognition;
+  new(): SpeechRecognition;
+};
+
 interface Message {
   sender: 'user' | 'ai';
   content: string;
@@ -40,8 +105,8 @@ export function ChatBuddy() {
 
     // Initialize speech recognition
     if ('webkitSpeechRecognition' in window || 'SpeechRecognition' in window) {
-      const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
-      const recognition = new SpeechRecognition();
+      const SpeechRecognitionClass = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
+      const recognition = new SpeechRecognitionClass() as SpeechRecognition;
       
       recognition.continuous = false;
       recognition.interimResults = true;
@@ -51,10 +116,10 @@ export function ChatBuddy() {
         setIsListening(true);
       };
 
-      recognition.onresult = (event) => {
+      recognition.onresult = (event: SpeechRecognitionEvent) => {
         const transcript = Array.from(event.results)
-          .map(result => result[0])
-          .map(result => result.transcript)
+          .map((result: SpeechRecognitionResult) => result[0])
+          .map((result: SpeechRecognitionAlternative) => result.transcript)
           .join('');
 
         if (event.results[0].isFinal) {
@@ -68,22 +133,40 @@ export function ChatBuddy() {
         }
       };
 
-      recognition.onerror = () => {
+      recognition.onerror = (event: any) => {
         setIsListening(false);
+        console.error('Speech recognition error:', event.error);
+        
+        // More specific error handling
+        let errorMessage = "Could not capture your voice. Please try again.";
+        if (event.error === 'not-allowed') {
+          errorMessage = "Microphone access denied. Please allow microphone access and try again.";
+        } else if (event.error === 'no-speech') {
+          errorMessage = "No speech detected. Please speak clearly and try again.";
+        } else if (event.error === 'network') {
+          errorMessage = "Network error. Please check your connection and try again.";
+        }
+        
         toast({
           title: "Speech Recognition Error",
-          description: "Could not capture your voice. Please try again.",
+          description: errorMessage,
           variant: "destructive",
         });
       };
 
       recognition.onend = () => {
         setIsListening(false);
+        // If in voice call mode and not manually stopped, restart listening
+        if (isInVoiceCall && !isSpeaking) {
+          setTimeout(() => {
+            startContinuousListening();
+          }, 1000);
+        }
       };
 
       setRecognition(recognition);
     }
-  }, []);
+  }, [isInVoiceCall, isSpeaking]);
 
   useEffect(() => {
     scrollToBottom();
@@ -175,7 +258,16 @@ export function ChatBuddy() {
 
   const startVoiceInput = () => {
     if (recognition && !isListening) {
-      recognition.start();
+      try {
+        recognition.start();
+      } catch (error) {
+        console.warn('Speech recognition could not start:', error);
+        toast({
+          title: "Voice Input Issue",
+          description: "Please allow microphone access to use voice features.",
+          variant: "destructive",
+        });
+      }
     }
   };
 
@@ -234,8 +326,17 @@ export function ChatBuddy() {
   };
 
   const startContinuousListening = () => {
-    if (recognition && isInVoiceCall) {
-      recognition.start();
+    if (recognition && isInVoiceCall && !isListening) {
+      try {
+        recognition.start();
+      } catch (error) {
+        console.warn('Speech recognition could not start:', error);
+        toast({
+          title: "Voice Input Issue",
+          description: "Please allow microphone access to use voice features.",
+          variant: "destructive",
+        });
+      }
     }
   };
 
@@ -275,12 +376,7 @@ export function ChatBuddy() {
       // Speak the response immediately
       speakResponse(data.response);
 
-      // Continue listening after AI finishes speaking
-      setTimeout(() => {
-        if (isInVoiceCall && !isSpeaking) {
-          startContinuousListening();
-        }
-      }, 1000);
+      // Continue listening after AI finishes speaking will be handled by onend event
 
     } catch (error) {
       console.error('Failed to send voice message:', error);
