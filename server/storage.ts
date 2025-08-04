@@ -550,6 +550,37 @@ English has 44 distinct sounds (phonemes) that combine to form words.
     }));
   }
 
+  // Timer persistence methods
+  async setWritingTimer(userId: string, timerData: any) {
+    if (!this.db) throw new Error('Database not connected');
+    
+    await this.db.collection('writingTimers').replaceOne(
+      { userId },
+      {
+        userId,
+        startTime: timerData.startTime,
+        endTime: timerData.endTime,
+        timeLimit: timerData.timeLimit,
+        topic: timerData.topic,
+        isActive: timerData.isActive,
+        updatedAt: new Date()
+      },
+      { upsert: true }
+    );
+  }
+
+  async getWritingTimer(userId: string) {
+    if (!this.db) throw new Error('Database not connected');
+    
+    return await this.db.collection('writingTimers').findOne({ userId });
+  }
+
+  async clearWritingTimer(userId: string) {
+    if (!this.db) throw new Error('Database not connected');
+    
+    await this.db.collection('writingTimers').deleteOne({ userId });
+  }
+
   // Writing methods
   async createWritingSample(data: any): Promise<WritingSample> {
     if (!this.db) throw new Error('Database not connected');

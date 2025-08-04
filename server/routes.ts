@@ -131,6 +131,59 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Timer persistence routes
+  app.post("/api/writing/timer/start", authenticateToken, async (req: any, res) => {
+    try {
+      const { timeLimit, topic } = req.body;
+      const startTime = new Date();
+      const endTime = new Date(startTime.getTime() + (timeLimit * 60 * 1000));
+      
+      // Store or update timer session
+      await storage.setWritingTimer(req.user.userId, {
+        startTime,
+        endTime,
+        timeLimit,
+        topic,
+        isActive: true
+      });
+      
+      res.json({ success: true, startTime, endTime });
+    } catch (error) {
+      res.status(500).json({ message: "Failed to start timer", error: (error as Error).message });
+    }
+  });
+
+  app.get("/api/writing/timer/status", authenticateToken, async (req: any, res) => {
+    try {
+      const timer = await storage.getWritingTimer(req.user.userId);
+      if (!timer) {
+        return res.json({ hasActiveTimer: false });
+      }
+
+      const now = new Date();
+      const timeRemaining = Math.max(0, Math.floor((timer.endTime.getTime() - now.getTime()) / 1000));
+      
+      res.json({
+        hasActiveTimer: timer.isActive && timeRemaining > 0,
+        timeRemaining,
+        topic: timer.topic,
+        startTime: timer.startTime,
+        endTime: timer.endTime
+      });
+    } catch (error) {
+      res.status(500).json({ message: "Failed to get timer status", error: (error as Error).message });
+    }
+  });
+
+  app.post("/api/writing/timer/stop", authenticateToken, async (req: any, res) => {
+    try {
+      await storage.clearWritingTimer(req.user.userId);
+      res.json({ success: true });
+    } catch (error) {
+      res.status(500).json({ message: "Failed to stop timer", error: (error as Error).message });
+    }
+  });
+
   // Writing analysis routes
   app.post("/api/writing/analyze", authenticateToken, async (req: any, res) => {
     try {

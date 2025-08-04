@@ -237,7 +237,7 @@ export function WritingEditor() {
     return levelPrompts[Math.floor(Math.random() * levelPrompts.length)];
   });
 
-  const getNewPrompt = () => {
+  const getNewPrompt = async () => {
     const userLevel = getUserLevel();
     const levelPrompts = promptsByLevel[userLevel as keyof typeof promptsByLevel].prompts;
     let newPrompt;
@@ -250,9 +250,10 @@ export function WritingEditor() {
     setTimeRemaining(null);
     setIsTimerActive(false);
     setTimerStarted(false);
+    await stopTimerOnBackend(); // Clear timer from backend
   };
 
-  const startTimerAutomatically = () => {
+  const startTimerAutomatically = async () => {
     if (!timerStarted) {
       const userLevel = getUserLevel();
       const timeInMinutes = {
@@ -266,6 +267,9 @@ export function WritingEditor() {
       setTimeRemaining(timeInMinutes * 60); // Convert to seconds
       setIsTimerActive(true);
       setTimerStarted(true);
+      
+      // Start timer on backend
+      await startTimerOnBackend(timeInMinutes, currentPrompt);
     }
   };
 
@@ -278,6 +282,7 @@ export function WritingEditor() {
         setTimeRemaining(prev => {
           if (prev === null || prev <= 1) {
             setIsTimerActive(false);
+            stopTimerOnBackend(); // Clear timer from backend
             toast({
               title: "Time's Up!",
               description: "Your writing time has ended. You can still continue writing or submit for analysis.",
@@ -301,13 +306,60 @@ export function WritingEditor() {
     return `${mins.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}`;
   };
 
-  // Load text from localStorage on component mount
+  // Load text and timer status from backend on component mount
   useEffect(() => {
     const savedText = localStorage.getItem(TEXT_STORAGE_KEY);
     if (savedText && !text) {
       setText(savedText);
     }
+    
+    // Check for active timer from backend
+    checkTimerStatus();
   }, []);
+
+  const checkTimerStatus = async () => {
+    try {
+      const response = await authenticatedRequest('GET', '/api/writing/timer/status');
+      const timerStatus = await response.json();
+      
+      if (timerStatus.hasActiveTimer) {
+        setTimeRemaining(timerStatus.timeRemaining);
+        setIsTimerActive(true);
+        setTimerStarted(true);
+        
+        // Restore topic if it matches the active timer
+        if (timerStatus.topic) {
+          try {
+            const savedTopic = JSON.parse(timerStatus.topic);
+            setCurrentPrompt(savedTopic);
+          } catch (error) {
+            console.error('Failed to parse timer topic:', error);
+          }
+        }
+      }
+    } catch (error) {
+      console.error('Failed to check timer status:', error);
+    }
+  };
+
+  const startTimerOnBackend = async (timeInMinutes: number, topicData: any) => {
+    try {
+      await authenticatedRequest('POST', '/api/writing/timer/start', {
+        timeLimit: timeInMinutes,
+        topic: JSON.stringify(topicData)
+      });
+    } catch (error) {
+      console.error('Failed to start timer on backend:', error);
+    }
+  };
+
+  const stopTimerOnBackend = async () => {
+    try {
+      await authenticatedRequest('POST', '/api/writing/timer/stop');
+    } catch (error) {
+      console.error('Failed to stop timer on backend:', error);
+    }
+  };
 
   // Save text to localStorage whenever it changes and start timer on first typing
   useEffect(() => {
@@ -407,6 +459,7 @@ export function WritingEditor() {
       setTimeRemaining(null);
       setIsTimerActive(false);
       setTimerStarted(false);
+      await stopTimerOnBackend(); // Clear timer from backend
     } catch (error) {
       toast({
         title: "Submission Failed",
@@ -641,7 +694,7 @@ export function WritingEditor() {
               <div className="flex justify-end mt-4">
                 <Button
                   variant="outline"
-                  onClick={() => {
+                  onClick={async () => {
                     setText("");
                     setFeedback(null);
                     localStorage.removeItem(TEXT_STORAGE_KEY);
@@ -649,6 +702,7 @@ export function WritingEditor() {
                     setTimeRemaining(null);
                     setIsTimerActive(false);
                     setTimerStarted(false);
+                    await stopTimerOnBackend(); // Clear timer from backend
                   }}
                   className="text-sm"
                   disabled={isAnalyzing}
