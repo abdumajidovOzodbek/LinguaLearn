@@ -42,7 +42,7 @@ export function WritingEditor() {
   const [loading, setLoading] = useState(false);
   const [showAllSuggestions, setShowAllSuggestions] = useState(false);
   const [expandedReviews, setExpandedReviews] = useState<Set<string>>(new Set());
-  
+
   // Preserve text content when switching tabs
   const [savedText, setSavedText] = useState("");
 
@@ -208,9 +208,9 @@ export function WritingEditor() {
       ]
     }
   };
-  
+
   const user = authService.getUser();
-  
+
   const getUserLevel = () => {
     if (!user) return 1;
     return Math.min(Math.max(user.level, 1), 5); // Ensure level is between 1-5
@@ -221,7 +221,7 @@ export function WritingEditor() {
     const levelPrompts = promptsByLevel[userLevel as keyof typeof promptsByLevel].prompts;
     return levelPrompts[Math.floor(Math.random() * levelPrompts.length)];
   });
-  
+
   const getNewPrompt = () => {
     const userLevel = getUserLevel();
     const levelPrompts = promptsByLevel[userLevel as keyof typeof promptsByLevel].prompts;
@@ -230,6 +230,24 @@ export function WritingEditor() {
       newPrompt = levelPrompts[Math.floor(Math.random() * levelPrompts.length)];
     } while (newPrompt === currentPrompt && levelPrompts.length > 1);
     setCurrentPrompt(newPrompt);
+  };
+
+  // Save text whenever it changes
+  useEffect(() => {
+    if (text.trim()) {
+      setSavedText(text);
+    }
+  }, [text]);
+
+  // Restore text when switching to write tab
+  useEffect(() => {
+    if (currentTab === "write" && savedText && !text) {
+      setText(savedText);
+    }
+  }, [currentTab]);
+
+  const handleTabChange = (newTab: string) => {
+    setCurrentTab(newTab);
   };
 
   // Removed automatic analysis while typing - only analyze on submit
@@ -350,17 +368,7 @@ export function WritingEditor() {
 
   return (
     <div className="space-y-6">
-      <Tabs value={currentTab} onValueChange={(newTab) => {
-        // Save current text when switching away from write tab
-        if (currentTab === "write" && text.trim()) {
-          setSavedText(text);
-        }
-        // Restore text when returning to write tab
-        if (newTab === "write" && savedText && !text.trim()) {
-          setText(savedText);
-        }
-        setCurrentTab(newTab);
-      }}>
+      <Tabs value={currentTab} onValueChange={handleTabChange}>
         <TabsList className="grid w-full grid-cols-2">
           <TabsTrigger value="write" className="flex items-center space-x-2">
             <FileText className="w-4 h-4" />
@@ -398,19 +406,19 @@ export function WritingEditor() {
                       New Topic
                     </Button>
                   </div>
-                  
+
                   <div className="space-y-3">
                     <div className="flex items-center space-x-4 text-sm text-slate-600">
                       <span>⏱️ {promptsByLevel[getUserLevel() as keyof typeof promptsByLevel].timeLimit}</span>
                       <span>📝 {promptsByLevel[getUserLevel() as keyof typeof promptsByLevel].wordCount}</span>
                     </div>
-                    
+
                     <div className="border-l-4 border-indigo-500 pl-4">
                       <h5 className="font-semibold text-slate-900 mb-1">{currentPrompt.topic}</h5>
                       <p className="text-slate-700 mb-2">{currentPrompt.instruction}</p>
                       <p className="text-sm text-slate-600 italic">{currentPrompt.guidance}</p>
                     </div>
-                    
+
                     {getUserLevel() >= 3 && (
                       <div className="text-sm text-slate-600 mt-2">
                         <strong>Task Requirements:</strong> Give reasons for your answer and include any relevant examples from your knowledge or experience.
@@ -428,7 +436,7 @@ export function WritingEditor() {
                   className="w-full h-40 resize-none"
                   placeholder="Start writing your response here..."
                 />
-                
+
                 {/* Word count indicator below textarea */}
                 <div className="flex justify-between items-center text-sm text-slate-600">
                   <span>
@@ -531,7 +539,7 @@ export function WritingEditor() {
                   Clear Text
                 </Button>
               </div>
-              
+
               {/* Grammar Score Display - Only shown after submission */}
               {feedback && (
                 <div className="mt-4 p-4 bg-green-50 border border-green-200 rounded-lg">
