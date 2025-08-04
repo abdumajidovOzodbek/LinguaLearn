@@ -9,7 +9,7 @@ import { useToast } from "@/hooks/use-toast";
 import { AlertTriangle, Lightbulb, Star, FileText, CheckCircle } from "lucide-react";
 
 interface GrammarSuggestion {
-  type: 'grammar' | 'style' | 'vocabulary';
+  type: 'grammar' | 'style' | 'vocabulary' | 'task' | 'wordcount' | 'encouragement';
   issue: string;
   suggestion: string;
   position?: { start: number; end: number };

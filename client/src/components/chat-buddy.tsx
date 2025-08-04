@@ -92,14 +92,16 @@ export function ChatBuddy() {
   const [isSpeaking, setIsSpeaking] = useState(false);
   const [voiceCallActive, setVoiceCallActive] = useState(false);
   const [manualListening, setManualListening] = useState(false);
+  const [isSaving, setIsSaving] = useState(false);
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const { toast } = useToast();
 
   // Save chat session to database
   const saveChatSession = async () => {
-    if (messages.length === 0) return;
+    if (messages.length <= 1) return; // Don't save if only welcome message
 
+    setIsSaving(true);
     try {
       const response = await authenticatedRequest('POST', '/api/chat/save-session', {
         messages: messages.map(msg => ({
@@ -111,20 +113,53 @@ export function ChatBuddy() {
       });
 
       if (response.ok) {
+        const result = await response.json();
+        setSessionId(result.sessionId);
         console.log('Chat session saved successfully');
       }
     } catch (error) {
       console.error('Failed to save chat session:', error);
+    } finally {
+      setIsSaving(false);
     }
   };
 
-  useEffect(() => {
-    // Initialize with a welcome message
+  // Load previous chat session
+  const loadChatSession = async () => {
+    try {
+      const response = await authenticatedRequest('GET', '/api/chat/sessions');
+      if (response.ok) {
+        const sessions = await response.json();
+        if (sessions.length > 0) {
+          const latestSession = sessions[0];
+          setSessionId(latestSession.id);
+          
+          // Convert stored messages back to Message format
+          const loadedMessages = latestSession.messages.map((msg: any) => ({
+            sender: msg.sender,
+            content: msg.content,
+            timestamp: new Date(msg.timestamp)
+          }));
+          
+          setMessages(loadedMessages);
+          return;
+        }
+      }
+    } catch (error) {
+      console.error('Failed to load chat session:', error);
+    }
+    
+    // If no previous session, start with welcome message
     setMessages([{
       sender: 'ai',
       content: "Hello! I'm your AI English tutor. I'm here to help you practice conversational English. You can type or speak to me! What would you like to talk about today?",
       timestamp: new Date()
     }]);
+  };
+
+  useEffect(() => {
+    // Load previous chat session or initialize with welcome message
+    loadChatSession();
 
     // Initialize speech recognition
     if ('webkitSpeechRecognition' in window || 'SpeechRecognition' in window) {
@@ -202,6 +237,28 @@ export function ChatBuddy() {
   useEffect(() => {
     scrollToBottom();
   }, [messages]);
+
+  // Auto-save messages when they change (but not immediately to avoid excessive saves)
+  useEffect(() => {
+    const saveTimeout = setTimeout(() => {
+      if (messages.length > 1) {
+        saveChatSession();
+      }
+    }, 3000); // Auto-save after 3 seconds of inactivity
+    
+    return () => clearTimeout(saveTimeout);
+  }, [messages]);
+
+  // Clear chat and start fresh
+  const clearChat = () => {
+    setMessages([{
+      sender: 'ai',
+      content: "Hello! I'm your AI English tutor. I'm here to help you practice conversational English. You can type or speak to me! What would you like to talk about today?",
+      timestamp: new Date()
+    }]);
+    setSessionId(null);
+    setCurrentMessage("");
+  };
 
   const scrollToBottom = () => {
     messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
@@ -594,11 +651,21 @@ export function ChatBuddy() {
             <Button
               variant="ghost"
               size="sm"
-              onClick={startNewConversation}
+              onClick={clearChat}
               className="text-xs"
             >
-              New Chat
+              Clear Chat
             </Button>
+            {isSaving && (
+              <Badge variant="outline" className="bg-blue-50 text-blue-600 text-xs">
+                Saving...
+              </Badge>
+            )}
+            {sessionId && !isSaving && (
+              <Badge variant="outline" className="bg-green-50 text-green-600 text-xs">
+                Saved
+              </Badge>
+            )}
           </div>
         </div>
       </CardHeader>
